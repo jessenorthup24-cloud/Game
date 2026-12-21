@@ -1,0 +1,62 @@
+{
+ "parcel": {
+  "coins_base": 35.0,
+  "coins_per_m": 0.12,
+  "xp_base": 18.0,
+  "xp_per_m": 0.04
+ },
+ "taxi": {
+  "coins_base": 35.0,
+  "coins_per_m": 0.12,
+  "xp_base": 18.0,
+  "xp_per_m": 0.04
+ },
+ "tow": {
+  "coins_base": 35.0,
+  "coins_per_m": 0.12,
+  "xp_base": 18.0,
+  "xp_per_m": 0.04
+ },
+ "icecream": {
+  "coins_base": 35.0,
+  "coins_per_m": 0.12,
+  "xp_base": 18.0,
+  "xp_per_m": 0.04
+ },
+ "fire": {
+  "coins_base": 35.0,
+  "coins_per_m": 0.12,
+  "xp_base": 18.0,
+  "xp_per_m": 0.04
+ },
+ "patrol": {
+  "coins_base": 35.0,
+  "coins_per_m": 0.12,
+  "xp_base": 18.0,
+  "xp_per_m": 0.04
+ },
+ "bus": {
+  "coins_base": 35.0,
+  "coins_per_m": 0.12,
+  "xp_base": 18.0,
+  "xp_per_m": 0.04
+ },
+ "farm": {
+  "coins_base": 35.0,
+  "coins_per_m": 0.12,
+  "xp_base": 18.0,
+  "xp_per_m": 0.04
+ },
+ "haul": {
+  "coins_base": 35.0,
+  "coins_per_m": 0.12,
+  "xp_base": 18.0,
+  "xp_per_m": 0.04
+ },
+ "cruise": {
+  "coins_base": 35.0,
+  "coins_per_m": 0.12,
+  "xp_base": 18.0,
+  "xp_per_m": 0.04
+ }
+}

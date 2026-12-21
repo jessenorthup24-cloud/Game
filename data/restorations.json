@@ -1,0 +1,302 @@
+[
+ {
+  "id": "square_fountain",
+  "district": "square",
+  "name": "Wishing Fountain",
+  "description": "Scrub off the moss and let the water sparkle again. Coins optional, wishes encouraged.",
+  "cost": 120,
+  "xp": 30,
+  "icon": "sparkle",
+  "order": 0
+ },
+ {
+  "id": "square_bakery",
+  "district": "square",
+  "name": "Sunny Bakery",
+  "description": "Fresh loaves at dawn! The whole square will smell like cinnamon rolls.",
+  "cost": 160,
+  "xp": 35,
+  "icon": "cake",
+  "order": 1
+ },
+ {
+  "id": "square_park",
+  "district": "square",
+  "name": "Pocket Park",
+  "description": "Benches, tulips and a shady tree for long lunches.",
+  "cost": 220,
+  "xp": 40,
+  "icon": "lucky-clover",
+  "order": 2
+ },
+ {
+  "id": "square_cafe",
+  "district": "square",
+  "name": "Corner Cafe",
+  "description": "Striped awnings and the best cocoa in town.",
+  "cost": 300,
+  "xp": 50,
+  "icon": "store-front",
+  "order": 3
+ },
+ {
+  "id": "square_clocktower",
+  "district": "square",
+  "name": "Town Clock",
+  "description": "Get the old clock ticking so nobody is late for anything ever again.",
+  "cost": 380,
+  "xp": 55,
+  "icon": "calendar-check",
+  "order": 4
+ },
+ {
+  "id": "square_market",
+  "district": "square",
+  "name": "Saturday Market",
+  "description": "Colorful stalls full of jam, flowers and gossip.",
+  "cost": 480,
+  "xp": 60,
+  "icon": "cart",
+  "order": 5
+ },
+ {
+  "id": "harbor_pier",
+  "district": "harbor",
+  "name": "Old Pier",
+  "description": "New planks for the pier. Perfect for fishing and sunset strolls.",
+  "cost": 420,
+  "xp": 60,
+  "icon": "fishing-rod",
+  "order": 0
+ },
+ {
+  "id": "harbor_lighthouse",
+  "district": "harbor",
+  "name": "Lighthouse",
+  "description": "Polish the lamp so the boats always find their way home.",
+  "cost": 520,
+  "xp": 65,
+  "icon": "watchtower",
+  "order": 1
+ },
+ {
+  "id": "harbor_beachhuts",
+  "district": "harbor",
+  "name": "Beach Huts",
+  "description": "A row of candy-colored huts for towels and sandcastle tools.",
+  "cost": 640,
+  "xp": 70,
+  "icon": "tent",
+  "order": 2
+ },
+ {
+  "id": "harbor_icecream",
+  "district": "harbor",
+  "name": "Ice Cream Kiosk",
+  "description": "Thirty-one flavors and a sprinkle for everyone.",
+  "cost": 760,
+  "xp": 80,
+  "icon": "cake",
+  "order": 3
+ },
+ {
+  "id": "harbor_boats",
+  "district": "harbor",
+  "name": "Boat Club",
+  "description": "Patch up the dinghies and hoist the bunting.",
+  "cost": 880,
+  "xp": 85,
+  "icon": "sailboat",
+  "order": 4
+ },
+ {
+  "id": "harbor_promenade",
+  "district": "harbor",
+  "name": "Seaside Promenade",
+  "description": "Lanterns, palms and a breezy walk along the water.",
+  "cost": 1000,
+  "xp": 90,
+  "icon": "sun",
+  "order": 5
+ },
+ {
+  "id": "farms_barn",
+  "district": "farms",
+  "name": "Big Red Barn",
+  "description": "A fresh coat of red paint and a happy home for the hens.",
+  "cost": 700,
+  "xp": 90,
+  "icon": "barn",
+  "order": 0
+ },
+ {
+  "id": "farms_orchard",
+  "district": "farms",
+  "name": "Apple Orchard",
+  "description": "Prune the trees and the apples will roll in.",
+  "cost": 820,
+  "xp": 100,
+  "icon": "harvest-basket",
+  "order": 1
+ },
+ {
+  "id": "farms_windmill",
+  "district": "farms",
+  "name": "Windmill",
+  "description": "Mend the sails and let the breeze grind the flour.",
+  "cost": 950,
+  "xp": 110,
+  "icon": "wheat",
+  "order": 2
+ },
+ {
+  "id": "farms_stand",
+  "district": "farms",
+  "name": "Farm Stand",
+  "description": "Honesty box, fresh eggs, and strawberries by the punnet.",
+  "cost": 1100,
+  "xp": 120,
+  "icon": "store-front",
+  "order": 3
+ },
+ {
+  "id": "farms_pond",
+  "district": "farms",
+  "name": "Duck Pond",
+  "description": "Clear the reeds so the ducks can paddle again.",
+  "cost": 1250,
+  "xp": 130,
+  "icon": "rainbow",
+  "order": 4
+ },
+ {
+  "id": "farms_greenhouse",
+  "district": "farms",
+  "name": "Greenhouse",
+  "description": "Glass panes and tomato vines. Summer all year round.",
+  "cost": 1400,
+  "xp": 140,
+  "icon": "garden-hoe",
+  "order": 5
+ },
+ {
+  "id": "works_warehouse",
+  "district": "works",
+  "name": "Warehouse",
+  "description": "Sweep it out and stack it high. Deliveries welcome!",
+  "cost": 1000,
+  "xp": 130,
+  "icon": "package",
+  "order": 0
+ },
+ {
+  "id": "works_sawmill",
+  "district": "works",
+  "name": "Sawmill",
+  "description": "Buzzing saws and the smell of fresh pine.",
+  "cost": 1150,
+  "xp": 140,
+  "icon": "wood-log",
+  "order": 1
+ },
+ {
+  "id": "works_garage",
+  "district": "works",
+  "name": "Repair Garage",
+  "description": "Wrenches, oil and a radio playing oldies.",
+  "cost": 1300,
+  "xp": 150,
+  "icon": "repair",
+  "order": 2
+ },
+ {
+  "id": "works_bridge",
+  "district": "works",
+  "name": "Quarry Bridge",
+  "description": "A sturdy new bridge so the trucks can take the short way.",
+  "cost": 1500,
+  "xp": 160,
+  "icon": "build-wall",
+  "order": 3
+ },
+ {
+  "id": "works_depot",
+  "district": "works",
+  "name": "Truck Depot",
+  "description": "Parking bays and a coffee machine for the hard-working crews.",
+  "cost": 1700,
+  "xp": 170,
+  "icon": "bus",
+  "order": 4
+ },
+ {
+  "id": "works_solar",
+  "district": "works",
+  "name": "Solar Garden",
+  "description": "Shiny panels soaking up the sunshine for the whole town.",
+  "cost": 1900,
+  "xp": 190,
+  "icon": "sun",
+  "order": 5
+ },
+ {
+  "id": "air_hangar",
+  "district": "airfield",
+  "name": "Hangar",
+  "description": "Roll open the big doors and let the old planes breathe.",
+  "cost": 1500,
+  "xp": 170,
+  "icon": "helicopter",
+  "order": 0
+ },
+ {
+  "id": "air_tower",
+  "district": "airfield",
+  "name": "Control Tower",
+  "description": "Dust off the radios. Skyfield is cleared for take-off!",
+  "cost": 1800,
+  "xp": 180,
+  "icon": "watchtower",
+  "order": 1
+ },
+ {
+  "id": "air_lights",
+  "district": "airfield",
+  "name": "Runway Lights",
+  "description": "Twinkling lights from end to end. Gorgeous at dusk.",
+  "cost": 2100,
+  "xp": 200,
+  "icon": "sparkle",
+  "order": 2
+ },
+ {
+  "id": "air_museum",
+  "district": "airfield",
+  "name": "Flight Museum",
+  "description": "Vintage wings, shiny propellers and a gift shop.",
+  "cost": 2500,
+  "xp": 210,
+  "icon": "trophy",
+  "order": 3
+ },
+ {
+  "id": "air_diner",
+  "district": "airfield",
+  "name": "Skyline Diner",
+  "description": "Milkshakes and pancakes with a view of the runway.",
+  "cost": 3000,
+  "xp": 230,
+  "icon": "cake",
+  "order": 4
+ },
+ {
+  "id": "air_raceloop",
+  "district": "airfield",
+  "name": "Race Loop",
+  "description": "A cheerful racetrack where every driver gets a medal.",
+  "cost": 4000,
+  "xp": 260,
+  "icon": "finish-line",
+  "order": 5
+ }
+]

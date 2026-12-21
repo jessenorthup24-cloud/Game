@@ -45,3 +45,17 @@ signal job_offer_nearby(job: Variant)                     # Dictionary offer, or
 signal poi_nearby(kind: String, id: String)               # kind: "restoration" | "garage" | "" (none)
 signal request_interact(kind: String, id: String)         # UI -> gameplay/menu: open garage, restoration card...
 signal request_open_menu(tab: String)                     # "town" | "garage" | "album" | "wishes" | "settings"
+
+# --- Driving feeds (emitted by gameplay vehicle) ---
+signal player_honked(pos: Vector3)                        # emitter: B (horn pressed; wishes "honk at friends")
+signal player_bumped(strength: float)                     # emitter: B (soft collision, 0..1)
+signal drive_distance(meters: float)                      # emitter: B (batched every ~2 s while driving)
+
+# --- Added by Agent C (UI/Meta) ---
+signal settings_changed()                                 # C (Settings screen) after Game.settings changed; Audio + B re-read
+signal menu_visibility_changed(open: bool)                # C (TownMenu) when the menu opens/closes
+signal stat_changed(key: String, value: float)            # Game.add_stat(); wishes listen
+signal wish_progress(wish_id: String, progress: int, goal: int)  # C (Wishes) progress tick
+signal hud_hint(text: String, icon: String, seconds: float)       # anyone -> HUD small hint pill above bottom bar
+signal coin_burst(screen_pos: Vector2, amount: int)       # anyone -> HUD: coins fly from a screen point to the counter
+signal photo_taken(path: String)                          # B after saving a postcard to user://photos/ (C adds to album)

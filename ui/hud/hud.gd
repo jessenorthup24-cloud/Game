@@ -1,0 +1,1022 @@
+extends CanvasLayer
+## Sunnyside HUD (Agent C). Instanced by B's Main.tscn. Everything is driven by Events; no direct refs needed.
+## Listens: coins_changed, xp_changed, town_level_up, district_unlocked, restoration_completed, collectible_found,
+##   viewpoint_found, vehicle_unlocked, job_started/completed/cancelled, objective_changed, nav_target_changed,
+##   toast, big_moment, job_offer_nearby, poi_nearby, request_photo_mode, player_vehicle_spawned,
+##   menu_visibility_changed, hud_hint, coin_burst, speed_changed, drive_distance.
+## Emits: request_accept_job, request_cancel_job, request_open_menu, request_interact, camera_focus.
+## Buttons press the input actions "horn" (tap) and "reverse" (hold). The "interact" action accepts the
+## visible offer / presses the contextual button.
+## Job dictionaries are read leniently: {id, type, title, description, district, coins, xp, icon} or
+## reward in job.reward = {coins, xp}.
+
+const BOTTOM_BTN := 124.0
+
+var root: Control
+var _ins := Vector4(20, 20, 20, 20)
+var _top: MarginContainer
+var _coin_label: Label
+var _coin_pill: PanelContainer
+var _coin_icon: TextureRect
+var _level_badge: Control
+var _level_label: Label
+var _xp_bar: ProgressBar
+var _level_pill: PanelContainer
+var _minimap: HudMinimap
+var _objective: PanelContainer
+var _obj_icon: TextureRect
+var _obj_label: Label
+var _obj_cancel: Button
+var _cancel_armed := false
+var _nav: HudNavArrow
+var _toasts: VBoxContainer
+var _bottom: Control
+var _menu_btn: Button
+var _horn_btn: Button
+var _rev_btn: Button
+var _interact_btn: Button
+var _interact_kind := ""
+var _interact_id := ""
+var _offer: PanelContainer
+var _offer_job: Variant = null
+var _hint: PanelContainer
+var _hint_label: Label
+var _hint_icon: TextureRect
+var _hint_timer := 0.0
+var _moment_layer: Control
+var _moment_queue: Array = []
+var _moment_busy := false
+var _confetti: Confetti
+var _fly_layer: Control
+var _district_card: PanelContainer
+var _shown_coins := 0
+var _coin_tween: Tween
+var _player: Node3D
+var _job_active := false
+var _district := ""
+var _district_timer := 0.0
+var _tut_dist := 0.0
+var _hidden := false
+var _last_burst_pos: Variant = null
+var _night := false
+var _badge: Control
+
+func _ready() -> void:
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	root = Control.new()
+	root.theme = UIKit.THEME
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(root)
+	_nav = HudNavArrow.new()
+	root.add_child(_nav)
+	_build_top()
+	_build_objective()
+	_build_bottom()
+	_build_offer()
+	_build_hint()
+	_build_overlays()
+	_connect()
+	_shown_coins = Game.coins
+	_coin_label.text = UIKit.fmt(Game.coins)
+	_update_level(false)
+	get_viewport().size_changed.connect(_layout)
+	_layout.call_deferred()
+	_tutorial_show.call_deferred()
+	_start_music.call_deferred()
+	_refresh_badge.call_deferred()
+	if Game.first_run and Game.tutorial_step == 0:
+		get_tree().create_timer(0.8).timeout.connect(func() -> void:
+			big_moment("Welcome to Sunnyside!", "The town is a little sleepy. Let's wake it up, one odd job at a time.", "sun"))
+
+# =============================================================== build
+func _build_top() -> void:
+	_top = MarginContainer.new()
+	_top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_top)
+	var row := UIKit.hbox(12)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top.add_child(row)
+	var left := UIKit.vbox(12)
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(left)
+	# coins
+	_coin_pill = UIKit.panel("HudPill")
+	_coin_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_coin_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var ch := UIKit.hbox(10)
+	_coin_icon = UIKit.icon_rect("coin", 56, "glyph")
+	ch.add_child(_coin_icon)
+	_coin_label = UIKit.label("0", "HudValue")
+	_coin_label.custom_minimum_size.x = 120
+	ch.add_child(_coin_label)
+	_coin_pill.add_child(ch)
+	left.add_child(_coin_pill)
+	# level
+	_level_pill = UIKit.panel("HudPill")
+	_level_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_level_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var lh := UIKit.hbox(12)
+	_level_badge = LevelBadge.new()
+	_level_badge.custom_minimum_size = Vector2(64, 64)
+	lh.add_child(_level_badge)
+	var lv := UIKit.vbox(2)
+	_level_label = UIKit.label("Town Lv 1", "HudSmall")
+	lv.add_child(_level_label)
+	_xp_bar = ProgressBar.new()
+	_xp_bar.theme_type_variation = "GoldBar"
+	_xp_bar.custom_minimum_size = Vector2(170, 16)
+	_xp_bar.max_value = 1.0
+	_xp_bar.step = 0.0
+	_xp_bar.show_percentage = false
+	lv.add_child(_xp_bar)
+	lh.add_child(lv)
+	_level_pill.add_child(lh)
+	left.add_child(_level_pill)
+	row.add_child(UIKit.spacer())
+	_minimap = HudMinimap.new()
+	_minimap.custom_minimum_size = Vector2(216, 216)
+	row.add_child(_minimap)
+	# tap the top-left pills to open the town menu
+	for p in [_coin_pill, _level_pill]:
+		p.mouse_filter = Control.MOUSE_FILTER_STOP
+		p.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				UIKit.play("tap")
+				Events.request_open_menu.emit("town"))
+
+func _build_objective() -> void:
+	_objective = UIKit.panel("HudCard")
+	_objective.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := UIKit.sb("HudCard")
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
+	sb.content_margin_left = 16
+	sb.content_margin_right = 12
+	_objective.add_theme_stylebox_override("panel", sb)
+	var h := UIKit.hbox(14)
+	_obj_icon = UIKit.icon_rect("package", 68, "color")
+	h.add_child(_obj_icon)
+	_obj_label = UIKit.label("", "Subheading", HORIZONTAL_ALIGNMENT_LEFT, true)
+	_obj_label.add_theme_font_size_override("font_size", 32)
+	_obj_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_obj_label.custom_minimum_size.x = 300
+	h.add_child(_obj_label)
+	_obj_cancel = UIKit.button("", "SoftButton", "", 76)
+	_obj_cancel.icon = UIKit.icon("close", "solid")
+	_obj_cancel.add_theme_color_override("icon_normal_color", UIKit.INK)
+	_obj_cancel.add_theme_color_override("icon_pressed_color", UIKit.INK)
+	_obj_cancel.add_theme_color_override("icon_hover_color", UIKit.INK)
+	_obj_cancel.add_theme_constant_override("icon_max_width", 30)
+	_obj_cancel.custom_minimum_size = Vector2(76, 76)
+	_obj_cancel.click_sound = "tap"
+	_obj_cancel.pressed.connect(_on_cancel_pressed)
+	h.add_child(_obj_cancel)
+	_objective.add_child(h)
+	_objective.visible = false
+	root.add_child(_objective)
+	_toasts = UIKit.vbox(10)
+	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_toasts)
+
+func _build_bottom() -> void:
+	_bottom = Control.new()
+	_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bottom.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(_bottom)
+	_menu_btn = _round_button("grid-menu", UIKit.CORAL, "Town")
+	_menu_btn.pressed.connect(func() -> void: Events.request_open_menu.emit("town"))
+	_bottom.add_child(_menu_btn)
+	_badge = Badge.new()
+	_badge.position = Vector2(BOTTOM_BTN - 34, -4)
+	_badge.visible = false
+	_menu_btn.add_child(_badge)
+	_horn_btn = _round_button("megaphone", UIKit.TEAL, "Honk")
+	_horn_btn.click_sound = ""
+	_horn_btn.button_down.connect(func() -> void: Input.action_press("horn"))
+	_horn_btn.button_up.connect(func() -> void: Input.action_release("horn"))
+	_bottom.add_child(_horn_btn)
+	_rev_btn = _round_button("rewind", UIKit.INK.lerp(UIKit.CREAM, 0.2), "Back")
+	_rev_btn.click_sound = "tap"
+	_rev_btn.button_down.connect(func() -> void: Input.action_press("reverse"))
+	_rev_btn.button_up.connect(func() -> void: Input.action_release("reverse"))
+	_bottom.add_child(_rev_btn)
+	_interact_btn = UIKit.button("Open Garage", "GoldButton", "", 110)
+	_interact_btn.add_theme_font_size_override("font_size", 34)
+	_interact_btn.click_sound = "confirm"
+	_interact_btn.pressed.connect(_on_interact)
+	_interact_btn.visible = false
+	_bottom.add_child(_interact_btn)
+
+func _round_button(icon_name: String, col: Color, caption: String) -> JuicyButton:
+	var b := JuicyButton.new()
+	b.custom_minimum_size = Vector2(BOTTOM_BTN, BOTTOM_BTN)
+	b.size = b.custom_minimum_size
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.set_corner_radius_all(int(BOTTOM_BTN / 2))
+	sb.border_color = col.darkened(0.25)
+	sb.border_width_bottom = 8
+	sb.shadow_color = Color(UIKit.INK, 0.25)
+	sb.shadow_size = 10
+	sb.shadow_offset = Vector2(0, 5)
+	sb.anti_aliasing = true
+	var sbp := sb.duplicate()
+	sbp.border_width_bottom = 3
+	sbp.bg_color = col.darkened(0.06)
+	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_stylebox_override("hover", sb)
+	b.add_theme_stylebox_override("pressed", sbp)
+	b.add_theme_stylebox_override("hover_pressed", sbp)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var ic := UIKit.icon_rect(icon_name, 56, "solid")
+	ic.position = Vector2(BOTTOM_BTN / 2 - 28, BOTTOM_BTN / 2 - 40)
+	ic.size = Vector2(56, 56)
+	b.add_child(ic)
+	var cap := UIKit.label(caption, "HudSmall", HORIZONTAL_ALIGNMENT_CENTER)
+	cap.add_theme_font_size_override("font_size", 22)
+	cap.add_theme_constant_override("outline_size", 0)
+	cap.position = Vector2(0, BOTTOM_BTN - 46)
+	cap.size = Vector2(BOTTOM_BTN, 26)
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(cap)
+	return b
+
+func _build_offer() -> void:
+	_offer = UIKit.panel("HudCard")
+	_offer.visible = false
+	var v := UIKit.vbox(14)
+	var h := UIKit.hbox(18)
+	var icon := UIKit.icon_rect("package", 104, "color")
+	icon.name = "Icon"
+	h.add_child(icon)
+	var tv := UIKit.vbox(4)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var kicker := UIKit.label("NEW JOB", "Caption")
+	kicker.name = "Kicker"
+	kicker.add_theme_color_override("font_color", UIKit.CORAL)
+	tv.add_child(kicker)
+	var title := UIKit.label("Parcel Delivery", "Heading", HORIZONTAL_ALIGNMENT_LEFT, true)
+	title.name = "Title"
+	title.add_theme_font_size_override("font_size", 40)
+	tv.add_child(title)
+	var desc := UIKit.label("", "Small", HORIZONTAL_ALIGNMENT_LEFT, true)
+	desc.name = "Desc"
+	tv.add_child(desc)
+	h.add_child(tv)
+	v.add_child(h)
+	var rh := UIKit.hbox(12)
+	rh.name = "Rewards"
+	v.add_child(rh)
+	var accept := UIKit.button("Let's go!", "PrimaryButton", "", 108)
+	accept.name = "Accept"
+	accept.click_sound = "confirm"
+	accept.pressed.connect(_on_accept)
+	v.add_child(accept)
+	_offer.add_child(v)
+	root.add_child(_offer)
+
+func _build_hint() -> void:
+	_hint = UIKit.panel("HudPill")
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := UIKit.sb("HudPill")
+	sb.content_margin_left = 22
+	sb.content_margin_right = 28
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	_hint.add_theme_stylebox_override("panel", sb)
+	var h := UIKit.hbox(14)
+	_hint_icon = UIKit.icon_rect("touch-hold", 60, "solid")
+	h.add_child(_hint_icon)
+	_hint_label = UIKit.label("", "Light", HORIZONTAL_ALIGNMENT_LEFT, true)
+	_hint_label.custom_minimum_size.x = 380
+	_hint_label.add_theme_font_size_override("font_size", 32)
+	h.add_child(_hint_label)
+	_hint.add_child(h)
+	_hint.visible = false
+	root.add_child(_hint)
+
+func _build_overlays() -> void:
+	_district_card = UIKit.panel("Banner")
+	_district_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_district_card.visible = false
+	var dv := UIKit.vbox(0)
+	var k := UIKit.label("WELCOME TO", "Caption", HORIZONTAL_ALIGNMENT_CENTER)
+	k.add_theme_color_override("font_color", UIKit.CORAL)
+	dv.add_child(k)
+	var dn := UIKit.label("", "Heading", HORIZONTAL_ALIGNMENT_CENTER)
+	dn.name = "Name"
+	dv.add_child(dn)
+	_district_card.add_child(dv)
+	root.add_child(_district_card)
+	_fly_layer = Control.new()
+	_fly_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fly_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(_fly_layer)
+	_moment_layer = Control.new()
+	_moment_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_moment_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(_moment_layer)
+	_confetti = Confetti.new()
+	root.add_child(_confetti)
+
+# =============================================================== layout
+func _layout() -> void:
+	var vs := root.get_viewport_rect().size
+	_ins = UIKit.safe_insets(get_viewport(), 22.0)
+	_top.add_theme_constant_override("margin_left", int(_ins.x))
+	_top.add_theme_constant_override("margin_right", int(_ins.z))
+	_top.add_theme_constant_override("margin_top", int(_ins.y))
+	_top.size = Vector2(vs.x, 0)
+	var top_h := _ins.y + 228.0
+	_objective.custom_minimum_size.x = vs.x - 80
+	_objective.size = Vector2(vs.x - 80, 0)
+	_objective.position = Vector2(40, top_h + 8)
+	_toasts.position = Vector2(60, top_h + 120)
+	_toasts.size = Vector2(vs.x - 120, 0)
+	var by := vs.y - _ins.w - BOTTOM_BTN
+	_menu_btn.position = Vector2(_ins.x + 8, by)
+	_horn_btn.position = Vector2(vs.x - _ins.z - 8 - BOTTOM_BTN, by)
+	_rev_btn.position = Vector2(vs.x - _ins.z - 8 - BOTTOM_BTN * 2 - 20, by)
+	_interact_btn.size = Vector2(0, 0)
+	_interact_btn.custom_minimum_size = Vector2(minf(520, vs.x - 120), 110)
+	_interact_btn.position = Vector2((vs.x - _interact_btn.custom_minimum_size.x) / 2, by - 140)
+	_offer.custom_minimum_size = Vector2(vs.x - 48, 0)
+	_offer.size = Vector2(vs.x - 48, 0)
+	_offer_base_y = by - 24
+	_place_offer(false)
+	_hint.position = Vector2((vs.x - _hint.size.x) / 2, vs.y - _ins.w - BOTTOM_BTN - 300)
+	_district_card.position = Vector2((vs.x - _district_card.size.x) / 2, vs.y * 0.3)
+	_nav.insets = Vector4(_ins.x, top_h + 120, _ins.z, _ins.w + BOTTOM_BTN + 40)
+
+var _offer_base_y := 1200.0
+func _place_offer(animated: bool) -> void:
+	_offer.size = Vector2(_offer.custom_minimum_size.x, 0)
+	if animated:
+		_offer.position.y = root.get_viewport_rect().size.y + 20
+	await get_tree().process_frame
+	_offer.size = Vector2(_offer.custom_minimum_size.x, 0)
+	var vs := root.get_viewport_rect().size
+	var target := Vector2(24, _offer_base_y - _offer.size.y)
+	if animated:
+		_offer.position = Vector2(24, vs.y + 20)
+		var t := create_tween()
+		t.tween_property(_offer, "position", target, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		_offer.position = target
+
+# =============================================================== events
+func _connect() -> void:
+	Events.coins_changed.connect(_on_coins)
+	Events.xp_changed.connect(func(_x: int, _l: int, _p: float) -> void: _update_level(true))
+	Events.town_level_up.connect(_on_level_up)
+	Events.district_unlocked.connect(_on_district_unlocked)
+	Events.restoration_completed.connect(_on_restored)
+	Events.collectible_found.connect(_on_sticker)
+	Events.viewpoint_found.connect(_on_viewpoint)
+	Events.vehicle_unlocked.connect(_on_vehicle_unlocked)
+	Events.job_started.connect(_on_job_started)
+	Events.job_completed.connect(_on_job_completed)
+	Events.job_cancelled.connect(func(_j: Dictionary) -> void:
+		_job_active = false
+		_refresh_cancel()
+		toast("Job cancelled. No worries!", "retry"))
+	Events.objective_changed.connect(_on_objective)
+	Events.nav_target_changed.connect(func(t: Variant) -> void:
+		_nav.target = t
+		_minimap.nav_target = t)
+	Events.toast.connect(toast)
+	Events.big_moment.connect(big_moment)
+	Events.job_offer_nearby.connect(_on_offer)
+	Events.poi_nearby.connect(_on_poi)
+	Events.request_photo_mode.connect(func(on: bool) -> void: set_hud_hidden(on))
+	Events.player_vehicle_spawned.connect(_on_vehicle_spawned)
+	Events.menu_visibility_changed.connect(func(open: bool) -> void:
+		root.visible = not open and not _hidden
+		_refresh_badge()
+		if open and Game.tutorial_step == 3:
+			_tutorial_advance())
+	Events.hud_hint.connect(show_hint)
+	Events.wish_completed.connect(_on_wish)
+	Events.coin_burst.connect(func(p: Vector2, _a: int) -> void: _last_burst_pos = p)
+	Events.speed_changed.connect(_on_speed)
+	Events.drive_distance.connect(_on_distance)
+
+func set_hud_hidden(h: bool) -> void:
+	_hidden = h
+	var t := create_tween()
+	t.tween_property(root, "modulate:a", 0.0 if h else 1.0, 0.3)
+
+func _on_vehicle_spawned(v: Node3D) -> void:
+	_player = v
+	_minimap.player = v
+	_nav.player = v
+	_minimap.refresh_map()
+
+# ---------------------------------------------------------------- coins / xp
+## Red "!" on the Town button whenever something new is affordable (restoration or vehicle).
+func _refresh_badge() -> void:
+	var show := false
+	for r in Game.table("restorations"):
+		if not Game.is_restored(r.id) and Game.is_district_unlocked(r.get("district", "")) and Game.can_afford(int(r.get("cost", 0))):
+			show = true
+			break
+	if not show:
+		for v in Game.table("vehicles"):
+			if not Game.is_vehicle_unlocked(v.id) and not v.get("special", false) and Game.level >= int(v.get("unlock_level", 1)) and Game.can_afford(int(v.get("price", 0))):
+				show = true
+				break
+	if show and not _badge.visible:
+		_badge.visible = true
+		UIKit.pop_in(_badge, 0.0, 0.3)
+	elif not show:
+		_badge.visible = false
+
+func _on_coins(total: int, delta: int) -> void:
+	_refresh_badge.call_deferred()
+	if delta > 0:
+		var from: Vector2 = _last_burst_pos if _last_burst_pos is Vector2 else root.get_viewport_rect().size * Vector2(0.5, 0.55)
+		_last_burst_pos = null
+		_fly_coins(from, clampi(3 + delta / 15, 3, 14))
+		_count_to(total, 0.55)
+	else:
+		_count_to(total, 0.0)
+		var t := create_tween()
+		_coin_label.modulate = Color(1, 0.75, 0.7)
+		t.tween_property(_coin_label, "modulate", Color.WHITE, 0.6)
+
+func _count_to(total: int, delay: float) -> void:
+	if _coin_tween:
+		_coin_tween.kill()
+	_coin_tween = create_tween()
+	var start := _shown_coins
+	_coin_tween.tween_interval(delay)
+	_coin_tween.tween_method(func(v: float) -> void:
+		var iv := int(round(v))
+		if iv != _shown_coins and absi(iv - start) % 7 == 0:
+			UIKit.play("coin_tick")
+		_shown_coins = iv
+		_coin_label.text = UIKit.fmt(iv), float(start), float(total), 0.7 if total > start else 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_coin_tween.tween_callback(func() -> void: UIKit.punch(_coin_pill, 0.1))
+
+func _fly_coins(from: Vector2, n: int) -> void:
+	var to := _coin_icon.get_global_rect().get_center()
+	UIKit.play("coin")
+	for i in n:
+		var c := UIKit.icon_rect("coin", 52, "glyph")
+		c.position = from - Vector2(26, 26)
+		c.pivot_offset = Vector2(26, 26)
+		_fly_layer.add_child(c)
+		var spread := Vector2(randf_range(-130, 130), randf_range(-150, 40))
+		var mid := from + spread
+		var t := create_tween()
+		c.scale = Vector2.ZERO
+		t.tween_property(c, "scale", Vector2.ONE * 1.1, 0.18).set_delay(i * 0.035).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.parallel().tween_property(c, "position", mid - Vector2(26, 26), 0.25).set_delay(i * 0.035).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		t.tween_property(c, "position", to - Vector2(26, 26), 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.parallel().tween_property(c, "scale", Vector2.ONE * 0.6, 0.45)
+		t.tween_callback(func() -> void:
+			UIKit.punch(_coin_icon, 0.25)
+			c.queue_free())
+
+func _update_level(animated: bool) -> void:
+	_level_label.text = "Town Lv %d" % Game.level
+	_level_badge.set("level", Game.level)
+	var p := Game.level_progress()
+	if animated:
+		var t := create_tween()
+		if p < _xp_bar.value:
+			t.tween_property(_xp_bar, "value", 1.0, 0.3)
+			t.tween_property(_xp_bar, "value", 0.0, 0.0)
+		t.tween_property(_xp_bar, "value", p, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_level_badge.set("progress", p)
+	else:
+		_xp_bar.value = p
+		_level_badge.set("progress", p)
+	_level_badge.queue_redraw()
+
+func _on_level_up(lv: int) -> void:
+	var unlocks := Game.level_unlocks(lv)
+	var sub := "The town feels a little brighter."
+	if unlocks.vehicles.size() > 0:
+		sub = "%d new vehicle%s in the Garage!" % [unlocks.vehicles.size(), "s" if unlocks.vehicles.size() > 1 else ""]
+	if unlocks.districts.size() > 0:
+		sub = "A new district is open!"
+	big_moment("Town Level %d!" % lv, sub, "level-up")
+	UIKit.punch(_level_pill, 0.2)
+
+func _on_district_unlocked(id: String) -> void:
+	var d := Game.find_row("districts", id)
+	big_moment("%s is open!" % d.get("name", id.capitalize()), d.get("description", "New roads to explore."), d.get("icon", "map"))
+	_minimap.refresh_map()
+
+func _on_restored(id: String) -> void:
+	var r := Game.find_row("restorations", id)
+	await get_tree().create_timer(1.6).timeout
+	big_moment("%s restored!" % r.get("name", "Project"), "The town is coming back to life.", r.get("icon", "sparkle"), "restore")
+
+func _on_sticker(id: String) -> void:
+	var row := Game.find_row("collectibles", id)
+	var c := Game.set_count(row.get("set", ""))
+	UIKit.play("sticker")
+	toast("Sticker found: %s  (%d/%d)" % [row.get("name", "Sticker"), c.x, c.y], "", row.get("image", ""))
+
+func _on_viewpoint(id: String) -> void:
+	var row := Game.find_row("viewpoints", id)
+	UIKit.play("photo")
+	toast("New postcard: %s" % row.get("name", "Scenic view"), "photo-frame")
+
+func _on_wish(id: String) -> void:
+	var w: Dictionary = Game.wishes_mgr.find(id) if Game.wishes_mgr else {}
+	UIKit.play("wish")
+	toast("Wish granted! %s  +%s" % [w.get("text", ""), UIKit.fmt(int(w.get("reward", 0)))], "lucky-clover", "", true)
+
+func _on_vehicle_unlocked(id: String) -> void:
+	var row := Game.vehicle_row(id)
+	toast("%s added to your garage!" % row.get("name", "Vehicle"), "car")
+
+# ---------------------------------------------------------------- jobs
+func _job_coins(job: Dictionary) -> int:
+	if job.has("coins"):
+		return int(job.coins)
+	var r = job.get("reward", {})
+	return int(r.get("coins", 0)) if r is Dictionary else 0
+
+func _job_xp(job: Dictionary) -> int:
+	if job.has("xp"):
+		return int(job.xp)
+	var r = job.get("reward", {})
+	return int(r.get("xp", 0)) if r is Dictionary else 0
+
+func _job_icon(job: Dictionary) -> String:
+	if job.get("icon", "") != "":
+		return job.icon
+	var jt := _job_type(job.get("type", ""))
+	return jt.get("icon", "quest-scroll")
+
+func _job_type(t: String) -> Dictionary:
+	for r in Game.table("job_types"):
+		if r.get("type", "") == t:
+			return r
+	return {}
+
+func _on_offer(job: Variant) -> void:
+	if job is Dictionary and not job.is_empty():
+		var first := not _offer.visible
+		_offer_job = job
+		var jt := _job_type(job.get("type", ""))
+		(_offer.find_child("Icon", true, false) as TextureRect).texture = UIKit.icon(_job_icon(job), "color")
+		(_offer.find_child("Title", true, false) as Label).text = job.get("title", jt.get("name", "Odd job"))
+		(_offer.find_child("Desc", true, false) as Label).text = job.get("description", "")
+		(_offer.find_child("Kicker", true, false) as Label).text = (Game.find_row("districts", job.get("district", "")).get("name", "") + "  -  NEW JOB").strip_edges(true, false).trim_prefix("-  ").to_upper()
+		var rh := _offer.find_child("Rewards", true, false)
+		for c in rh.get_children():
+			c.queue_free()
+		rh.add_child(UIKit.chip("coin", UIKit.fmt(_job_coins(job))))
+		if _job_xp(job) > 0:
+			rh.add_child(UIKit.chip("star", "%d XP" % _job_xp(job), "Chip"))
+		if str(job.get("gold_hint", "")) != "":
+			var gh := UIKit.label(str(job.gold_hint), "Caption", HORIZONTAL_ALIGNMENT_LEFT, true)
+			gh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			rh.add_child(gh)
+		_offer.visible = true
+		_interact_btn.visible = false
+		if first:
+			UIKit.play("open")
+			_place_offer(true)
+		else:
+			_place_offer(false)
+	else:
+		_offer_job = null
+		if _offer.visible:
+			var t := create_tween()
+			t.tween_property(_offer, "position:y", root.get_viewport_rect().size.y + 20, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			t.tween_callback(func() -> void:
+				if _offer_job == null:
+					_offer.visible = false
+					_interact_btn.visible = _interact_kind != "")
+
+func _on_accept() -> void:
+	if _offer_job is Dictionary:
+		Events.request_accept_job.emit(str(_offer_job.get("id", "")))
+		Game.vibrate(30)
+
+func _on_job_started(job: Dictionary) -> void:
+	_job_active = true
+	_on_offer(null)
+	_refresh_cancel()
+	if Game.tutorial_step == 2:
+		_tutorial_advance()
+	if _objective.visible == false and job.get("title", "") != "":
+		_on_objective(job.title, _job_icon(job))
+
+func _on_job_completed(job: Dictionary, reward: Dictionary) -> void:
+	_job_active = false
+	_refresh_cancel()
+	var stars := int(reward.get("stars", 0))
+	_show_job_done(int(reward.get("coins", _job_coins(job))), int(reward.get("xp", _job_xp(job))), stars, str(reward.get("medal", "")), int(reward.get("bonus_coins", 0)))
+	if Game.tutorial_step == 2 or Game.tutorial_step == 3:
+		Game.tutorial_step = 3
+		_tutorial_show()
+
+func _show_job_done(coins: int, xp: int, stars: int, medal := "", bonus := 0) -> void:
+	UIKit.play("confirm")
+	var card := UIKit.panel("Banner")
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v := UIKit.vbox(10)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	var title_text := "Job done!"
+	if stars > 0:
+		title_text = "Gold star job!"
+	elif medal != "":
+		title_text = "%s medal!" % medal.capitalize()
+	if stars > 0 or medal != "":
+		var ic := UIKit.icon_rect("star" if stars > 0 else "medal", 96, "glyph")
+		if medal == "silver":
+			ic.modulate = Color(0.85, 0.9, 1.0)
+		elif medal == "bronze":
+			ic.modulate = Color(1.0, 0.75, 0.55)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(ic)
+	var title := UIKit.label(title_text, "Heading", HORIZONTAL_ALIGNMENT_CENTER)
+	v.add_child(title)
+	var rh := UIKit.hbox(12)
+	rh.alignment = BoxContainer.ALIGNMENT_CENTER
+	rh.add_child(UIKit.chip("coin", "+" + UIKit.fmt(coins)))
+	if xp > 0:
+		rh.add_child(UIKit.chip("star", "+%d XP" % xp, "Chip"))
+	v.add_child(rh)
+	if bonus > 0:
+		var b := UIKit.label("includes +%s smooth-driving bonus" % UIKit.fmt(bonus), "Caption", HORIZONTAL_ALIGNMENT_CENTER)
+		v.add_child(b)
+	card.add_child(v)
+	_moment_layer.add_child(card)
+	await get_tree().process_frame
+	var vs := root.get_viewport_rect().size
+	card.position = Vector2((vs.x - card.size.x) / 2, vs.y * 0.43)
+	UIKit.pop_in(card)
+	if stars > 0:
+		_confetti.burst(card.get_global_rect().get_center(), 40, 800)
+	_last_burst_pos = card.get_global_rect().get_center()
+	await get_tree().create_timer(2.3).timeout
+	if is_instance_valid(card):
+		UIKit.fade_out_free(card)
+
+func _on_objective(text: String, icon: String) -> void:
+	if text == "":
+		if _objective.visible:
+			var t := create_tween()
+			t.tween_property(_objective, "modulate:a", 0.0, 0.25)
+			t.tween_callback(func() -> void: _objective.visible = false)
+		return
+	var was := _objective.visible
+	_objective.visible = true
+	_obj_label.text = text
+	_obj_icon.texture = UIKit.icon(icon if icon != "" else "flag", "color")
+	_refresh_cancel()
+	_objective.modulate.a = 1.0
+	if not was:
+		UIKit.pop_in(_objective, 0.0, 0.85)
+	else:
+		UIKit.punch(_obj_icon, 0.2)
+	UIKit.play("toast")
+
+func _refresh_cancel() -> void:
+	_obj_cancel.visible = _job_active
+	_cancel_armed = false
+	_obj_cancel.text = ""
+	_obj_cancel.theme_type_variation = "SoftButton"
+
+func _on_cancel_pressed() -> void:
+	if not _cancel_armed:
+		_cancel_armed = true
+		_obj_cancel.text = "Cancel?"
+		_obj_cancel.theme_type_variation = "PrimaryButton"
+		_obj_cancel.add_theme_font_size_override("font_size", 26)
+		get_tree().create_timer(2.5).timeout.connect(func() -> void:
+			if _cancel_armed:
+				_refresh_cancel())
+	else:
+		_refresh_cancel()
+		Events.request_cancel_job.emit()
+
+# ---------------------------------------------------------------- interact
+func _on_poi(kind: String, id: String) -> void:
+	_interact_kind = kind
+	_interact_id = id
+	if kind == "":
+		if _interact_btn.visible:
+			_hide_interact()
+		return
+	match kind:
+		"garage":
+			_interact_btn.text = "Open Garage"
+			_interact_btn.icon = UIKit.icon("car", "glyph")
+		"restoration":
+			var r := Game.find_row("restorations", id)
+			if Game.is_restored(id):
+				_interact_kind = ""
+				return
+			_interact_btn.text = "Restore %s  -  %s" % [r.get("name", "project"), UIKit.fmt(int(r.get("cost", 0)))]
+			_interact_btn.icon = UIKit.icon("coin", "glyph")
+		_:
+			_interact_btn.text = id.capitalize() if id != "" else kind.capitalize()
+			_interact_btn.icon = UIKit.icon("interact-hand", "glyph")
+	_interact_btn.add_theme_constant_override("icon_max_width", 52)
+	if _offer.visible:
+		return
+	_interact_btn.custom_minimum_size.x = minf(root.get_viewport_rect().size.x - 60, 640)
+	_interact_btn.size.x = 0
+	_interact_btn.visible = true
+	_interact_btn.modulate.a = 1.0
+	await get_tree().process_frame
+	_interact_btn.position.x = (root.get_viewport_rect().size.x - _interact_btn.size.x) / 2
+	UIKit.pop_in(_interact_btn, 0.0, 0.7)
+
+func _hide_interact() -> void:
+	var t := create_tween()
+	t.tween_property(_interact_btn, "modulate:a", 0.0, 0.2)
+	t.tween_callback(func() -> void:
+		if _interact_kind == "":
+			_interact_btn.visible = false)
+
+func _on_interact() -> void:
+	Events.request_interact.emit(_interact_kind, _interact_id)
+	match _interact_kind:
+		"garage":
+			Events.request_open_menu.emit("garage")
+		"restoration":
+			UIKit.restore_project(_interact_id, self)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not root.visible:
+		return
+	if event.is_action_pressed("interact"):
+		if _offer.visible and _offer_job != null:
+			_on_accept()
+			get_viewport().set_input_as_handled()
+		elif _interact_btn.visible and _interact_kind != "":
+			_on_interact()
+			get_viewport().set_input_as_handled()
+
+# ---------------------------------------------------------------- toasts & moments
+func toast(text: String, icon := "", image_path := "", silent := false) -> void:
+	var p := UIKit.panel("HudCard")
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := UIKit.sb("HudCard")
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	sb.content_margin_left = 14
+	sb.content_margin_right = 20
+	sb.shadow_size = 10
+	p.add_theme_stylebox_override("panel", sb)
+	var h := UIKit.hbox(12)
+	if image_path != "":
+		var ir := TextureRect.new()
+		ir.texture = UIKit.tex(image_path)
+		ir.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ir.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ir.custom_minimum_size = Vector2(64, 64)
+		h.add_child(ir)
+	elif icon != "":
+		h.add_child(UIKit.icon_rect(icon, 56, "color"))
+	var l := UIKit.label(text, "Body", HORIZONTAL_ALIGNMENT_LEFT, true)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.add_theme_color_override("font_color", UIKit.INK)
+	h.add_child(l)
+	p.add_child(h)
+	_toasts.add_child(p)
+	while _toasts.get_child_count() > 3:
+		_toasts.get_child(0).queue_free()
+	if image_path == "" and not silent:
+		UIKit.play("toast")
+	UIKit.pop_in(p, 0.0, 0.8)
+	await get_tree().create_timer(3.2).timeout
+	if is_instance_valid(p):
+		var t := p.create_tween()
+		t.tween_property(p, "modulate:a", 0.0, 0.35)
+		t.tween_callback(p.queue_free)
+
+func big_moment(title: String, subtitle: String, icon: String, sound := "") -> void:
+	_moment_queue.append([title, subtitle, icon, sound])
+	if not _moment_busy:
+		_next_moment()
+
+func _next_moment() -> void:
+	if _moment_queue.is_empty():
+		_moment_busy = false
+		return
+	_moment_busy = true
+	var m: Array = _moment_queue.pop_front()
+	var vs := root.get_viewport_rect().size
+	var dim := ColorRect.new()
+	dim.color = Color(UIKit.INK, 0.0)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_moment_layer.add_child(dim)
+	var card := UIKit.panel("Banner")
+	card.custom_minimum_size = Vector2(vs.x - 100, 0)
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	var v := UIKit.vbox(10)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	var icon_name: String = m[2]
+	var ic: Control
+	if icon_name in ["level-up", "chest-open", "gem-shine"]:
+		ic = AnimStrip.make(icon_name, 168)
+		(ic as AnimStrip).looping = icon_name != "chest-open"
+	else:
+		ic = UIKit.icon_rect(icon_name if icon_name != "" else "trophy", 150, "color")
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(ic)
+	var t := UIKit.label(m[0], "Heading", HORIZONTAL_ALIGNMENT_CENTER, true)
+	t.add_theme_font_size_override("font_size", 50)
+	v.add_child(t)
+	if m[1] != "":
+		v.add_child(UIKit.label(m[1], "Body", HORIZONTAL_ALIGNMENT_CENTER, true))
+	card.add_child(v)
+	_moment_layer.add_child(card)
+	await get_tree().process_frame
+	card.position = Vector2((vs.x - card.size.x) / 2, vs.y * 0.33 - card.size.y / 2)
+	UIKit.pop_in(card, 0.0, 0.4)
+	create_tween().tween_property(dim, "color:a", 0.28, 0.3)
+	UIKit.play(m[3] if m[3] != "" else ("level_up" if icon_name == "level-up" else "fanfare"))
+	Game.vibrate(70, 0.8)
+	_confetti.burst(Vector2(vs.x * 0.5, vs.y * 0.36), 90, 1100)
+	_confetti.rain(40)
+	var done := [false]
+	var close := func() -> void:
+		if done[0]:
+			return
+		done[0] = true
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(card, "modulate:a", 0.0, 0.3)
+		tw.tween_property(card, "scale", Vector2.ONE * 0.85, 0.3)
+		tw.tween_property(dim, "color:a", 0.0, 0.3)
+		tw.chain().tween_callback(func() -> void:
+			card.queue_free()
+			dim.queue_free()
+			_next_moment())
+	card.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed:
+			close.call())
+	await get_tree().create_timer(3.4).timeout
+	close.call()
+
+# ---------------------------------------------------------------- hints & tutorial
+func show_hint(text: String, icon: String, seconds: float) -> void:
+	_hint_label.text = text
+	_hint_icon.texture = UIKit.icon(icon if icon != "" else "info", "solid")
+	_hint_timer = seconds
+	if not _hint.visible:
+		_hint.visible = true
+		_hint.size = Vector2.ZERO
+		await get_tree().process_frame
+		var vs := root.get_viewport_rect().size
+		_hint.position = Vector2((vs.x - _hint.size.x) / 2, vs.y - _ins.w - BOTTOM_BTN - 300)
+		UIKit.pop_in(_hint, 0.0, 0.8)
+
+func _hide_hint() -> void:
+	if _hint.visible:
+		var t := create_tween()
+		t.tween_property(_hint, "modulate:a", 0.0, 0.3)
+		t.tween_callback(func() -> void:
+			_hint.visible = false
+			_hint.modulate.a = 1.0)
+
+const TUTORIAL := [
+	["Touch and hold anywhere to drive", "touch-hold"],
+	["Drag left or right to steer", "swipe"],
+	["Drive into a glowing pin to find a job", "location"],
+	["Spend coins to restore the town. Tap Town!", "home"],
+]
+
+func _tutorial_show() -> void:
+	var s := Game.tutorial_step
+	if s < 0 or s >= TUTORIAL.size():
+		return
+	show_hint(TUTORIAL[s][0], TUTORIAL[s][1], 9999.0 if s < 3 else 9.0)
+	if s == 3:
+		UIKit.punch(_menu_btn, 0.25)
+
+func _tutorial_advance() -> void:
+	Game.tutorial_step += 1
+	Game.mark_dirty()
+	_hide_hint()
+	if Game.tutorial_step >= TUTORIAL.size():
+		Game.tutorial_step = 99
+		Game.first_run = false
+		return
+	if Game.tutorial_step == 3:
+		return  # shown after the first job completes
+	get_tree().create_timer(0.8).timeout.connect(_tutorial_show)
+
+func _on_speed(kmh: float) -> void:
+	if Game.tutorial_step == 0 and absf(kmh) > 8.0:
+		_tutorial_advance()
+
+func _on_distance(m: float) -> void:
+	if Game.tutorial_step == 1:
+		_tut_dist += m
+		if _tut_dist > 70.0:
+			_tutorial_advance()
+
+# ---------------------------------------------------------------- districts & music
+func _process(delta: float) -> void:
+	if _hint_timer > 0.0:
+		_hint_timer -= delta
+		if _hint_timer <= 0.0:
+			_hide_hint()
+			if Game.tutorial_step == 3:
+				_tutorial_advance()
+	_district_timer -= delta
+	if _district_timer <= 0.0:
+		_district_timer = 1.0
+		_check_district()
+
+func _check_district() -> void:
+	var town := get_tree().get_first_node_in_group("town")
+	if town == null:
+		return
+	if town.has_method("get_time_of_day"):
+		var tod: float = town.get_time_of_day()
+		var night := tod < 0.24 or tod > 0.8
+		if night != _night:
+			_night = night
+			_start_music()
+	if _player == null or not is_instance_valid(_player) or not town.has_method("get_district_at"):
+		return
+	var d: String = town.get_district_at(_player.global_position)
+	if d != "" and d != _district:
+		var first := _district == ""
+		_district = d
+		var row := Game.find_row("districts", d)
+		if row.get("ambience", "") != "":
+			Audio.ambience(row.ambience, -20.0)
+		if not first:
+			_show_district_card(row.get("name", d.capitalize()))
+			_start_music()
+
+func _start_music() -> void:
+	if _night:
+		Audio.playlist(["evening_porch", "sunny_morning"])
+		return
+	var row := Game.find_row("districts", _district)
+	var first: String = row.get("music", "sunny_morning")
+	var others := ["sunny_morning", "harbor_breeze", "evening_porch"]
+	others.erase(first)
+	if Audio.current_music() in ["", "evening_porch"] or not _night:
+		Audio.playlist([first] + others)
+
+func _show_district_card(name: String) -> void:
+	(_district_card.find_child("Name", true, false) as Label).text = name
+	_district_card.visible = true
+	_district_card.size = Vector2.ZERO
+	await get_tree().process_frame
+	var vs := root.get_viewport_rect().size
+	_district_card.position = Vector2((vs.x - _district_card.size.x) / 2, vs.y * 0.3)
+	UIKit.pop_in(_district_card, 0.0, 0.8)
+	await get_tree().create_timer(2.4).timeout
+	var t := create_tween()
+	t.tween_property(_district_card, "modulate:a", 0.0, 0.5)
+	t.tween_callback(func() -> void: _district_card.visible = false)
+
+
+class Badge extends Control:
+	var _t := 0.0
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size = Vector2(40, 40)
+		pivot_offset = size / 2
+	func _process(delta: float) -> void:
+		_t += delta
+		scale = Vector2.ONE * (1.0 + 0.06 * sin(_t * 5.0))
+	func _draw() -> void:
+		draw_circle(size / 2, 20, Color.WHITE)
+		draw_circle(size / 2, 16, UIKit.CORAL)
+		var f: Font = UIKit.THEME.get_font("font", "HudValue")
+		draw_string(f, Vector2(15, 30), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.WHITE)
+
+## Circular level badge with XP ring.
+class LevelBadge extends Control:
+	var level := 1
+	var progress := 0.0
+	var _shown := 0.0
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _process(delta: float) -> void:
+		if absf(_shown - progress) > 0.001:
+			_shown = lerpf(_shown, progress, 1.0 - exp(-6.0 * delta))
+			queue_redraw()
+	func _draw() -> void:
+		var c := size / 2.0
+		var r := minf(size.x, size.y) / 2.0
+		draw_circle(c, r, Color(1, 1, 1, 0.18))
+		draw_arc(c, r - 4, -PI / 2, -PI / 2 + TAU * clampf(_shown, 0.0, 1.0), 48, UIKit.GOLD, 7, true)
+		draw_circle(c, r - 10, UIKit.CORAL)
+		var f: Font = UIKit.THEME.get_font("font", "HudValue")
+		var s := str(level)
+		var fs := 30 if level < 10 else 26
+		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string(f, c + Vector2(-w / 2, fs * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)

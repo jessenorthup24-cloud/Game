@@ -1,0 +1,52 @@
+[
+ {
+  "id": "vp_square_1",
+  "district": "square",
+  "name": "Clocktower Corner"
+ },
+ {
+  "id": "vp_square_2",
+  "district": "square",
+  "name": "Fountain View"
+ },
+ {
+  "id": "vp_harbor_1",
+  "district": "harbor",
+  "name": "Lighthouse Point"
+ },
+ {
+  "id": "vp_harbor_2",
+  "district": "harbor",
+  "name": "Sunset Pier"
+ },
+ {
+  "id": "vp_farms_1",
+  "district": "farms",
+  "name": "Windmill Hill"
+ },
+ {
+  "id": "vp_farms_2",
+  "district": "farms",
+  "name": "Orchard Lane"
+ },
+ {
+  "id": "vp_works_1",
+  "district": "works",
+  "name": "Crane Lookout"
+ },
+ {
+  "id": "vp_works_2",
+  "district": "works",
+  "name": "Quarry Rim"
+ },
+ {
+  "id": "vp_airfield_1",
+  "district": "airfield",
+  "name": "Runway's End"
+ },
+ {
+  "id": "vp_airfield_2",
+  "district": "airfield",
+  "name": "Tower Top"
+ }
+]

@@ -9,6 +9,20 @@ extends Node
 ##   progression.json   {xp_per_level:[...]}  (cumulative XP thresholds)
 ##   collectibles.json  [{id, district, set, icon, name}]
 ##   viewpoints.json    [{id, district, name}]
+##   job_types.json     [{type, name, icon, roles:[...], verb, noun}]   (UI names/icons for B's job types)
+##   wishes.json        [{type, text, goal:[min,max], reward, icon, ...}] (wish templates; see autoload/wishes.gd)
+##
+## Added by Agent C (stable, call freely):
+##   Game.add_stat(key, amount)          # stats counters (B: call for anything you want counted); emits Events.stat_changed
+##   Game.set_setting(key, value)        # persists + emits Events.settings_changed
+##   Game.try_restore(id) -> bool        # spend coins + complete_restoration (UI uses this)
+##   Game.buy_vehicle(id) -> bool        # spend coins + unlock_vehicle
+##   Game.vehicle_row(id) / Game.current_vehicle_row() -> Dictionary
+##   Game.add_photo(path)                # postcard photo saved by B (or emit Events.photo_taken(path))
+##   Game.vibrate(ms := 25)              # haptic tick if enabled in settings
+##   Game.max_level() -> int ; Game.level_unlocks(lv) -> Dictionary {districts:[], vehicles:[]}
+##   Stickers: find_collectible(id) pays +STICKER_COINS and grants the district set reward when all 8 are found.
+##   Viewpoints: find_viewpoint(id) pays VIEWPOINT_COINS / VIEWPOINT_XP. B should NOT pay these itself.
 
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 1
@@ -28,6 +42,15 @@ var settings: Dictionary = {"music": 0.7, "sfx": 0.9, "haptics": true, "quality"
 var first_run: bool = true
 
 var data: Dictionary = {}             # loaded json tables keyed by file stem
+var tutorial_step: int = 0            # first-run hint progress (HUD)
+
+const STICKER_COINS := 25
+const STICKER_XP := 10
+const VIEWPOINT_COINS := 60
+const VIEWPOINT_XP := 30
+
+var wishes_mgr: Node = null
+var persist := true                   # tests set false so they never touch the real save
 
 var _save_timer: float = 0.0
 var _dirty := false
@@ -36,11 +59,32 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_load_data()
 	load_game()
+	_ensure_starter()
+	Events.drive_distance.connect(func(m: float) -> void: add_stat("distance_m", m))
+	Events.player_honked.connect(func(_p: Vector3) -> void: add_stat("honks", 1))
+	Events.job_completed.connect(func(_j: Dictionary, _r: Dictionary) -> void: add_stat("jobs", 1))
+	Events.photo_taken.connect(add_photo)
+	Events.settings_changed.connect(apply_quality)
+	apply_quality.call_deferred()
+	var W = load("res://autoload/wishes.gd")
+	if W:
+		wishes_mgr = W.new()
+		wishes_mgr.name = "Wishes"
+		add_child(wishes_mgr)
+
+func _ensure_starter() -> void:
+	var valid := []
+	for v in unlocked_vehicles:
+		if not find_row("vehicles", v).is_empty() or table("vehicles").is_empty():
+			valid.append(v)
+	unlocked_vehicles = valid
 	if unlocked_vehicles.is_empty():
 		var starter := get_starter_vehicle_id()
 		if starter != "":
 			unlocked_vehicles.append(starter)
 			current_vehicle = starter
+	if current_vehicle == "" or not unlocked_vehicles.has(current_vehicle):
+		current_vehicle = unlocked_vehicles[0] if unlocked_vehicles.size() > 0 else ""
 
 func _process(delta: float) -> void:
 	if not get_tree().paused:
@@ -119,6 +163,9 @@ func level_progress() -> float:
 	var b := xp_for_level(level + 1)
 	return 1.0 if b <= a else clampf(float(xp - a) / float(b - a), 0.0, 1.0)
 
+func max_level() -> int:
+	return _thresholds().size()
+
 func add_xp(amount: int) -> void:
 	xp += amount
 	var t := _thresholds()
@@ -130,6 +177,44 @@ func add_xp(amount: int) -> void:
 				Events.district_unlocked.emit(d.id)
 	Events.xp_changed.emit(xp, level, level_progress())
 	mark_dirty()
+
+func level_unlocks(lv: int) -> Dictionary:
+	var out := {"districts": [], "vehicles": []}
+	for d in table("districts"):
+		if int(d.get("unlock_level", 1)) == lv and lv > 1:
+			out.districts.append(d.id)
+	for v in table("vehicles"):
+		if int(v.get("unlock_level", 1)) == lv and lv > 1 and not v.get("special", false):
+			out.vehicles.append(v.id)
+	return out
+
+func add_stat(key: String, amount: float = 1.0) -> void:
+	stats[key] = float(stats.get(key, 0.0)) + amount
+	Events.stat_changed.emit(key, stats[key])
+	mark_dirty()
+
+func set_setting(key: String, value: Variant) -> void:
+	settings[key] = value
+	Events.settings_changed.emit()
+	mark_dirty()
+
+## Global render quality: "high" = native res, 2x MSAA, 60 fps; "low" (battery saver) = 75% 3D scale, no MSAA, 30 fps.
+## World/gameplay may additionally read Game.settings.quality to trim particles/traffic.
+func apply_quality() -> void:
+	var low: bool = settings.get("quality", "high") == "low"
+	var vp := get_tree().root
+	vp.scaling_3d_scale = 0.75 if low else 1.0
+	vp.msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
+	Engine.max_fps = 30 if low else 60
+
+func vibrate(ms := 25, amp := 0.5) -> void:
+	if settings.get("haptics", true) and OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms, amp)
+
+func add_photo(path: String) -> void:
+	if path != "" and not photos.has(path):
+		photos.append(path)
+		mark_dirty()
 
 func is_district_unlocked(id: String) -> bool:
 	var d := find_row("districts", id)
@@ -145,6 +230,23 @@ func unlock_vehicle(id: String) -> void:
 		Events.vehicle_unlocked.emit(id)
 		mark_dirty()
 
+func vehicle_row(id: String) -> Dictionary:
+	return find_row("vehicles", id)
+
+func current_vehicle_row() -> Dictionary:
+	return find_row("vehicles", current_vehicle)
+
+func buy_vehicle(id: String) -> bool:
+	if is_vehicle_unlocked(id):
+		return true
+	var row := vehicle_row(id)
+	if row.is_empty() or row.get("special", false) or level < int(row.get("unlock_level", 1)):
+		return false
+	if not spend_coins(int(row.get("price", 0))):
+		return false
+	unlock_vehicle(id)
+	return true
+
 func select_vehicle(id: String) -> void:
 	if is_vehicle_unlocked(id) and id != current_vehicle:
 		current_vehicle = id
@@ -154,6 +256,20 @@ func select_vehicle(id: String) -> void:
 # ---------------- restoration / collectibles ----------------
 func is_restored(id: String) -> bool:
 	return restorations.has(id)
+
+func restoration_cost(id: String) -> int:
+	return int(find_row("restorations", id).get("cost", 0))
+
+func try_restore(id: String) -> bool:
+	if restorations.has(id):
+		return false
+	var row := find_row("restorations", id)
+	if row.is_empty() or not is_district_unlocked(row.get("district", "square")):
+		return false
+	if not spend_coins(int(row.get("cost", 0))):
+		return false
+	complete_restoration(id)
+	return true
 
 func complete_restoration(id: String) -> void:
 	if restorations.has(id):
@@ -170,13 +286,46 @@ func find_collectible(id: String) -> void:
 		return
 	collectibles.append(id)
 	Events.collectible_found.emit(id)
+	add_coins(STICKER_COINS)
+	add_xp(STICKER_XP)
+	var row := find_row("collectibles", id)
+	var set_id: String = row.get("set", row.get("district", ""))
+	if set_id != "" and set_complete(set_id):
+		_grant_set_reward(set_id)
 	mark_dirty()
+
+func set_count(set_id: String) -> Vector2i:
+	var total := 0
+	var got := 0
+	for c in table("collectibles"):
+		if c.get("set", c.get("district", "")) == set_id:
+			total += 1
+			if collectibles.has(c.id):
+				got += 1
+	return Vector2i(got, total)
+
+func set_complete(set_id: String) -> bool:
+	var c := set_count(set_id)
+	return c.y > 0 and c.x >= c.y
+
+func _grant_set_reward(set_id: String) -> void:
+	var d := find_row("districts", set_id)
+	var coins_bonus := int(d.get("sticker_reward_coins", 500))
+	var veh: String = d.get("sticker_reward_vehicle", "")
+	add_coins(coins_bonus)
+	var sub := "+%d coins" % coins_bonus
+	if veh != "" and not find_row("vehicles", veh).is_empty():
+		unlock_vehicle(veh)
+		sub += "  -  %s joins your garage!" % find_row("vehicles", veh).get("name", veh)
+	Events.big_moment.emit("%s sticker set complete!" % d.get("name", set_id.capitalize()), sub, "collection-book")
 
 func find_viewpoint(id: String) -> void:
 	if viewpoints.has(id):
 		return
 	viewpoints.append(id)
 	Events.viewpoint_found.emit(id)
+	add_coins(VIEWPOINT_COINS)
+	add_xp(VIEWPOINT_XP)
 	mark_dirty()
 
 # ---------------- save / load ----------------
@@ -184,12 +333,14 @@ func mark_dirty() -> void:
 	_dirty = true
 
 func save_game() -> void:
+	if not persist:
+		return
 	var d := {
 		"v": SAVE_VERSION, "coins": coins, "xp": xp, "level": level,
 		"current_vehicle": current_vehicle, "unlocked_vehicles": unlocked_vehicles,
 		"restorations": restorations, "collectibles": collectibles, "viewpoints": viewpoints,
 		"photos": photos, "wishes": wishes, "stats": stats, "settings": settings,
-		"first_run": first_run,
+		"first_run": first_run, "tutorial_step": tutorial_step,
 	}
 	var f := FileAccess.open(SAVE_PATH + ".tmp", FileAccess.WRITE)
 	if f == null:
@@ -212,7 +363,24 @@ func load_game() -> void:
 	viewpoints = d.get("viewpoints", []); photos = d.get("photos", []); wishes = d.get("wishes", {})
 	stats.merge(d.get("stats", {}), true); settings.merge(d.get("settings", {}), true)
 	first_run = d.get("first_run", false)
+	tutorial_step = int(d.get("tutorial_step", 99 if not first_run else 0))
+	level = clampi(level, 1, max_level())
 
 func reset_save() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
-	get_tree().reload_current_scene()
+	var keep_settings := settings.duplicate()
+	coins = 150; xp = 0; level = 1; current_vehicle = ""; unlocked_vehicles = []
+	restorations = []; collectibles = []; viewpoints = []; photos = []; wishes = {}
+	stats = {"jobs": 0, "distance_m": 0.0, "play_seconds": 0.0, "honks": 0}
+	settings = keep_settings
+	first_run = true; tutorial_step = 0
+	_ensure_starter()
+	if wishes_mgr and wishes_mgr.has_method("reset"):
+		wishes_mgr.reset()
+	_dirty = false
+	get_tree().paused = false
+	var title := "res://ui/menu/Title.tscn"
+	if ResourceLoader.exists(title):
+		get_tree().change_scene_to_file(title)
+	else:
+		get_tree().reload_current_scene()

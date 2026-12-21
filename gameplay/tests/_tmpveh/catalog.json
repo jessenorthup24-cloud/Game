@@ -1,0 +1,322 @@
+[
+ {
+  "id": "car_001",
+  "src": "car_001",
+  "pack": "Cars",
+  "file": "res://gameplay/tests/_tmpveh/car_001.gltf",
+  "length": 5.07,
+  "width": 3.84,
+  "height": 3.01,
+  "wheels": [
+   "Wheel_FL",
+   "Wheel_FR",
+   "Wheel_RL",
+   "Wheel_RR"
+  ],
+  "wheel_info": [
+   {
+    "name": "Wheel_FL",
+    "pos": [
+     -1.393,
+     0.733,
+     -1.578
+    ],
+    "radius": 0.733
+   },
+   {
+    "name": "Wheel_FR",
+    "pos": [
+     1.393,
+     0.733,
+     -1.579
+    ],
+    "radius": 0.733
+   },
+   {
+    "name": "Wheel_RL",
+    "pos": [
+     -1.393,
+     0.733,
+     1.422
+    ],
+    "radius": 0.733
+   },
+   {
+    "name": "Wheel_RR",
+    "pos": [
+     1.393,
+     0.733,
+     1.422
+    ],
+    "radius": 0.733
+   }
+  ],
+  "wheel_radius": 0.733,
+  "parts": [],
+  "tris": 3134
+ },
+ {
+  "id": "car_050",
+  "src": "car_050",
+  "pack": "Cars",
+  "file": "res://gameplay/tests/_tmpveh/car_050.gltf",
+  "length": 5.23,
+  "width": 2.41,
+  "height": 1.4,
+  "wheels": [
+   "Wheel_FL",
+   "Wheel_FR",
+   "Wheel_RL",
+   "Wheel_RR"
+  ],
+  "wheel_info": [
+   {
+    "name": "Wheel_FL",
+    "pos": [
+     -0.909,
+     0.378,
+     -1.51
+    ],
+    "radius": 0.378
+   },
+   {
+    "name": "Wheel_FR",
+    "pos": [
+     0.909,
+     0.378,
+     -1.542
+    ],
+    "radius": 0.378
+   },
+   {
+    "name": "Wheel_RL",
+    "pos": [
+     -0.893,
+     0.378,
+     1.609
+    ],
+    "radius": 0.378
+   },
+   {
+    "name": "Wheel_RR",
+    "pos": [
+     1.002,
+     0.378,
+     1.575
+    ],
+    "radius": 0.378
+   }
+  ],
+  "wheel_radius": 0.378,
+  "parts": [],
+  "tris": 1558
+ },
+ {
+  "id": "truck_010",
+  "src": "truck_010",
+  "pack": "Trucks & Buses",
+  "file": "res://gameplay/tests/_tmpveh/truck_010.gltf",
+  "length": 14.5,
+  "width": 2.46,
+  "height": 3.43,
+  "wheels": [
+   "Wheel_FL",
+   "Wheel_FR",
+   "Wheel_M1L",
+   "Wheel_M1R",
+   "Wheel_M2L",
+   "Wheel_M2R",
+   "Wheel_M3L",
+   "Wheel_M3R",
+   "Wheel_RL",
+   "Wheel_RR"
+  ],
+  "wheel_info": [
+   {
+    "name": "Wheel_FL",
+    "pos": [
+     -0.959,
+     0.498,
+     -6.113
+    ],
+    "radius": 0.498
+   },
+   {
+    "name": "Wheel_FR",
+    "pos": [
+     0.959,
+     0.498,
+     -6.113
+    ],
+    "radius": 0.498
+   },
+   {
+    "name": "Wheel_M1L",
+    "pos": [
+     -0.962,
+     0.498,
+     -2.601
+    ],
+    "radius": 0.498
+   },
+   {
+    "name": "Wheel_M1R",
+    "pos": [
+     0.962,
+     0.498,
+     -2.601
+    ],
+    "radius": 0.498
+   },
+   {
+    "name": "Wheel_M2L",
+    "pos": [
+     -0.962,
+     0.498,
+     -1.33
+    ],
+    "radius": 0.498
+   },
+   {
+    "name": "Wheel_M2R",
+    "pos": [
+     0.962,
+     0.498,
+     -1.33
+    ],
+    "radius": 0.498
+   },
+   {
+    "name": "Wheel_M3L",
+    "pos": [
+     -0.962,
+     0.498,
+     5.33
+    ],
+    "radius": 0.498
+   },
+   {
+    "name": "Wheel_M3R",
+    "pos": [
+     0.962,
+     0.498,
+     5.33
+    ],
+    "radius": 0.498
+   },
+   {
+    "name": "Wheel_RL",
+    "pos": [
+     -0.962,
+     0.498,
+     6.511
+    ],
+    "radius": 0.498
+   },
+   {
+    "name": "Wheel_RR",
+    "pos": [
+     0.962,
+     0.498,
+     6.511
+    ],
+    "radius": 0.498
+   }
+  ],
+  "wheel_radius": 0.498,
+  "parts": [],
+  "tris": 10008
+ },
+ {
+  "id": "emergency_005",
+  "src": "emergency_005",
+  "pack": "Emergency & Service",
+  "file": "res://gameplay/tests/_tmpveh/emergency_005.gltf",
+  "length": 6.02,
+  "width": 2.73,
+  "height": 2.59,
+  "wheels": [
+   "Wheel_FL",
+   "Wheel_FR",
+   "Wheel_RL",
+   "Wheel_RR"
+  ],
+  "wheel_info": [
+   {
+    "name": "Wheel_FL",
+    "pos": [
+     -1.031,
+     0.535,
+     -0.288
+    ],
+    "radius": 0.535
+   },
+   {
+    "name": "Wheel_FR",
+    "pos": [
+     0.864,
+     0.535,
+     -0.223
+    ],
+    "radius": 0.535
+   },
+   {
+    "name": "Wheel_RL",
+    "pos": [
+     -1.11,
+     0.535,
+     1.946
+    ],
+    "radius": 0.535
+   },
+   {
+    "name": "Wheel_RR",
+    "pos": [
+     0.786,
+     0.535,
+     2.011
+    ],
+    "radius": 0.535
+   }
+  ],
+  "wheel_radius": 0.535,
+  "parts": [],
+  "tris": 3587
+ },
+ {
+  "id": "bike_003",
+  "src": "bike_003",
+  "pack": "Bikes & Small Vehicles",
+  "file": "res://gameplay/tests/_tmpveh/bike_003.gltf",
+  "length": 2.62,
+  "width": 0.89,
+  "height": 1.59,
+  "wheels": [
+   "Wheel_F",
+   "Wheel_R"
+  ],
+  "wheel_info": [
+   {
+    "name": "Wheel_F",
+    "pos": [
+     0.034,
+     0.412,
+     -0.884
+    ],
+    "radius": 0.412
+   },
+   {
+    "name": "Wheel_R",
+    "pos": [
+     -0.057,
+     0.373,
+     0.733
+    ],
+    "radius": 0.373
+   }
+  ],
+  "wheel_radius": 0.412,
+  "parts": [],
+  "tris": 5689
+ }
+]

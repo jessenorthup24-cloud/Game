@@ -1,0 +1,110 @@
+[
+ {
+  "type": "parcel",
+  "name": "Parcel Delivery",
+  "icon": "package",
+  "roles": [
+   "car",
+   "van",
+   "truck",
+   "bike"
+  ],
+  "verb": "Deliver",
+  "noun": "parcels"
+ },
+ {
+  "type": "taxi",
+  "name": "Taxi Ride",
+  "icon": "user",
+  "roles": [
+   "taxi",
+   "car"
+  ],
+  "verb": "Give",
+  "noun": "taxi rides"
+ },
+ {
+  "type": "tow",
+  "name": "Tow Job",
+  "icon": "repair",
+  "roles": [
+   "tow"
+  ],
+  "verb": "Tow",
+  "noun": "broken-down cars"
+ },
+ {
+  "type": "icecream",
+  "name": "Ice Cream Round",
+  "icon": "cake",
+  "roles": [
+   "icecream",
+   "van"
+  ],
+  "verb": "Do",
+  "noun": "ice cream rounds"
+ },
+ {
+  "type": "fire",
+  "name": "Fire Call",
+  "icon": "fire",
+  "roles": [
+   "fire"
+  ],
+  "verb": "Put out",
+  "noun": "fires"
+ },
+ {
+  "type": "patrol",
+  "name": "Neighborhood Patrol",
+  "icon": "shield-check",
+  "roles": [
+   "police",
+   "ambulance"
+  ],
+  "verb": "Finish",
+  "noun": "patrols"
+ },
+ {
+  "type": "bus",
+  "name": "Bus Route",
+  "icon": "bus",
+  "roles": [
+   "bus"
+  ],
+  "verb": "Drive",
+  "noun": "bus routes"
+ },
+ {
+  "type": "farm",
+  "name": "Farm Run",
+  "icon": "wheat",
+  "roles": [
+   "farm",
+   "truck"
+  ],
+  "verb": "Haul",
+  "noun": "farm loads"
+ },
+ {
+  "type": "haul",
+  "name": "Building Supplies",
+  "icon": "hammer",
+  "roles": [
+   "construction",
+   "truck"
+  ],
+  "verb": "Deliver",
+  "noun": "building loads"
+ },
+ {
+  "type": "cruise",
+  "name": "Scenic Cruise",
+  "icon": "finish-line",
+  "roles": [
+   "race"
+  ],
+  "verb": "Finish",
+  "noun": "cruises"
+ }
+]

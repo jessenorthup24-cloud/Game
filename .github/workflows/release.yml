@@ -1,0 +1,93 @@
+name: Build & release APK (OTA)
+
+# On every push to main: export a signed release APK with Godot and publish it as a GitHub Release.
+# The game's title screen checks releases/latest and offers the new APK as an update.
+# Requires repo secrets: ANDROID_KEYSTORE_B64 (base64 of the release keystore),
+# ANDROID_KEYSTORE_USER, ANDROID_KEYSTORE_PASSWORD. Without them the job is skipped.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: 4.5.1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check signing secrets
+        id: secrets
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: echo "ok=$([ -n "$KS" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.ok == 'true'
+
+      - uses: actions/setup-java@v4
+        if: steps.secrets.outputs.ok == 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Godot + Android templates
+        if: steps.secrets.outputs.ok == 'true'
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          wget -q $base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip && unzip -q Godot_*.zip && mv Godot_v*_linux.x86_64 godot
+          wget -q $base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q Godot_*_export_templates.tpz 'templates/android_*' 'templates/version.txt'
+          mv templates ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          rm -f *.tpz *.zip
+
+      - name: Configure signing and SDK
+        if: steps.secrets.outputs.ok == 'true'
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > $RUNNER_TEMP/release.keystore
+          keytool -genkeypair -keystore $RUNNER_TEMP/debug.keystore -alias androiddebugkey -keyalg RSA -validity 9999 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.5.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$RUNNER_TEMP/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+      - name: Version
+        if: steps.secrets.outputs.ok == 'true'
+        id: ver
+        run: |
+          base=$(grep -oP 'config/version="\K[0-9]+\.[0-9]+' project.godot)
+          v="$base.${{ github.run_number }}"
+          echo "name=$v" >> "$GITHUB_OUTPUT"
+          sed -i "s/config\/version=\"[^\"]*\"/config\/version=\"$v\"/" project.godot
+          sed -i "s/version\/name=\"[^\"]*\"/version\/name=\"$v\"/; s/version\/code=[0-9]*/version\/code=$((1000 + ${{ github.run_number }}))/" export_presets.cfg
+
+      - name: Import & export
+        if: steps.secrets.outputs.ok == 'true'
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/release.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          ./godot --headless --import --path . || true
+          mkdir -p build
+          ./godot --headless --path . --export-release "Android" build/Sunnyside.apk
+          ls -la build
+
+      - name: Publish release
+        if: steps.secrets.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.ver.outputs.name }}" build/Sunnyside.apk \
+            --title "Sunnyside v${{ steps.ver.outputs.name }}" --notes "${{ github.event.head_commit.message }}"

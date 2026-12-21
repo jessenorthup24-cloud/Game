@@ -1,0 +1,322 @@
+[
+ {
+  "id": "st_square_1",
+  "district": "square",
+  "set": "square",
+  "icon": "cake",
+  "name": "Birthday Cake",
+  "image": "res://assets/ui/stickers/st_square_1.png"
+ },
+ {
+  "id": "st_square_2",
+  "district": "square",
+  "set": "square",
+  "icon": "balloon",
+  "name": "Red Balloon",
+  "image": "res://assets/ui/stickers/st_square_2.png"
+ },
+ {
+  "id": "st_square_3",
+  "district": "square",
+  "set": "square",
+  "icon": "gift",
+  "name": "Mystery Gift",
+  "image": "res://assets/ui/stickers/st_square_3.png"
+ },
+ {
+  "id": "st_square_4",
+  "district": "square",
+  "set": "square",
+  "icon": "party-popper",
+  "name": "Party Popper",
+  "image": "res://assets/ui/stickers/st_square_4.png"
+ },
+ {
+  "id": "st_square_5",
+  "district": "square",
+  "set": "square",
+  "icon": "emoji-love",
+  "name": "Smitten Smile",
+  "image": "res://assets/ui/stickers/st_square_5.png"
+ },
+ {
+  "id": "st_square_6",
+  "district": "square",
+  "set": "square",
+  "icon": "music-on",
+  "name": "Busker's Tune",
+  "image": "res://assets/ui/stickers/st_square_6.png"
+ },
+ {
+  "id": "st_square_7",
+  "district": "square",
+  "set": "square",
+  "icon": "store-front",
+  "name": "Corner Shop",
+  "image": "res://assets/ui/stickers/st_square_7.png"
+ },
+ {
+  "id": "st_square_8",
+  "district": "square",
+  "set": "square",
+  "icon": "heart",
+  "name": "Big Heart",
+  "image": "res://assets/ui/stickers/st_square_8.png"
+ },
+ {
+  "id": "st_harbor_1",
+  "district": "harbor",
+  "set": "harbor",
+  "icon": "sailboat",
+  "name": "Little Sailboat",
+  "image": "res://assets/ui/stickers/st_harbor_1.png"
+ },
+ {
+  "id": "st_harbor_2",
+  "district": "harbor",
+  "set": "harbor",
+  "icon": "sun",
+  "name": "Sunny Day",
+  "image": "res://assets/ui/stickers/st_harbor_2.png"
+ },
+ {
+  "id": "st_harbor_3",
+  "district": "harbor",
+  "set": "harbor",
+  "icon": "umbrella",
+  "name": "Beach Brolly",
+  "image": "res://assets/ui/stickers/st_harbor_3.png"
+ },
+ {
+  "id": "st_harbor_4",
+  "district": "harbor",
+  "set": "harbor",
+  "icon": "fishing-rod",
+  "name": "Gone Fishing",
+  "image": "res://assets/ui/stickers/st_harbor_4.png"
+ },
+ {
+  "id": "st_harbor_5",
+  "district": "harbor",
+  "set": "harbor",
+  "icon": "rainbow",
+  "name": "Sea Rainbow",
+  "image": "res://assets/ui/stickers/st_harbor_5.png"
+ },
+ {
+  "id": "st_harbor_6",
+  "district": "harbor",
+  "set": "harbor",
+  "icon": "sunrise",
+  "name": "Harbor Sunrise",
+  "image": "res://assets/ui/stickers/st_harbor_6.png"
+ },
+ {
+  "id": "st_harbor_7",
+  "district": "harbor",
+  "set": "harbor",
+  "icon": "compass",
+  "name": "Old Compass",
+  "image": "res://assets/ui/stickers/st_harbor_7.png"
+ },
+ {
+  "id": "st_harbor_8",
+  "district": "harbor",
+  "set": "harbor",
+  "icon": "emoji-cool",
+  "name": "Cool Shades",
+  "image": "res://assets/ui/stickers/st_harbor_8.png"
+ },
+ {
+  "id": "st_farms_1",
+  "district": "farms",
+  "set": "farms",
+  "icon": "carrot",
+  "name": "Prize Carrot",
+  "image": "res://assets/ui/stickers/st_farms_1.png"
+ },
+ {
+  "id": "st_farms_2",
+  "district": "farms",
+  "set": "farms",
+  "icon": "hen",
+  "name": "Henrietta",
+  "image": "res://assets/ui/stickers/st_farms_2.png"
+ },
+ {
+  "id": "st_farms_3",
+  "district": "farms",
+  "set": "farms",
+  "icon": "barn",
+  "name": "Red Barn",
+  "image": "res://assets/ui/stickers/st_farms_3.png"
+ },
+ {
+  "id": "st_farms_4",
+  "district": "farms",
+  "set": "farms",
+  "icon": "wheat",
+  "name": "Golden Wheat",
+  "image": "res://assets/ui/stickers/st_farms_4.png"
+ },
+ {
+  "id": "st_farms_5",
+  "district": "farms",
+  "set": "farms",
+  "icon": "milk-bottle",
+  "name": "Fresh Milk",
+  "image": "res://assets/ui/stickers/st_farms_5.png"
+ },
+ {
+  "id": "st_farms_6",
+  "district": "farms",
+  "set": "farms",
+  "icon": "lucky-clover",
+  "name": "Lucky Clover",
+  "image": "res://assets/ui/stickers/st_farms_6.png"
+ },
+ {
+  "id": "st_farms_7",
+  "district": "farms",
+  "set": "farms",
+  "icon": "scarecrow",
+  "name": "Mr. Straw",
+  "image": "res://assets/ui/stickers/st_farms_7.png"
+ },
+ {
+  "id": "st_farms_8",
+  "district": "farms",
+  "set": "farms",
+  "icon": "watering-can",
+  "name": "Watering Can",
+  "image": "res://assets/ui/stickers/st_farms_8.png"
+ },
+ {
+  "id": "st_works_1",
+  "district": "works",
+  "set": "works",
+  "icon": "hammer",
+  "name": "Trusty Hammer",
+  "image": "res://assets/ui/stickers/st_works_1.png"
+ },
+ {
+  "id": "st_works_2",
+  "district": "works",
+  "set": "works",
+  "icon": "saw-blade",
+  "name": "Saw Blade",
+  "image": "res://assets/ui/stickers/st_works_2.png"
+ },
+ {
+  "id": "st_works_3",
+  "district": "works",
+  "set": "works",
+  "icon": "anvil",
+  "name": "Old Anvil",
+  "image": "res://assets/ui/stickers/st_works_3.png"
+ },
+ {
+  "id": "st_works_4",
+  "district": "works",
+  "set": "works",
+  "icon": "pickaxe",
+  "name": "Pickaxe",
+  "image": "res://assets/ui/stickers/st_works_4.png"
+ },
+ {
+  "id": "st_works_5",
+  "district": "works",
+  "set": "works",
+  "icon": "wood-log",
+  "name": "Oak Log",
+  "image": "res://assets/ui/stickers/st_works_5.png"
+ },
+ {
+  "id": "st_works_6",
+  "district": "works",
+  "set": "works",
+  "icon": "blueprint",
+  "name": "Blueprint",
+  "image": "res://assets/ui/stickers/st_works_6.png"
+ },
+ {
+  "id": "st_works_7",
+  "district": "works",
+  "set": "works",
+  "icon": "lightning",
+  "name": "Bright Spark",
+  "image": "res://assets/ui/stickers/st_works_7.png"
+ },
+ {
+  "id": "st_works_8",
+  "district": "works",
+  "set": "works",
+  "icon": "repair",
+  "name": "Wrench & Bolt",
+  "image": "res://assets/ui/stickers/st_works_8.png"
+ },
+ {
+  "id": "st_airfield_1",
+  "district": "airfield",
+  "set": "airfield",
+  "icon": "helicopter",
+  "name": "Whirlybird",
+  "image": "res://assets/ui/stickers/st_airfield_1.png"
+ },
+ {
+  "id": "st_airfield_2",
+  "district": "airfield",
+  "set": "airfield",
+  "icon": "rocket",
+  "name": "Tiny Rocket",
+  "image": "res://assets/ui/stickers/st_airfield_2.png"
+ },
+ {
+  "id": "st_airfield_3",
+  "district": "airfield",
+  "set": "airfield",
+  "icon": "airplane-mode",
+  "name": "Paper Plane",
+  "image": "res://assets/ui/stickers/st_airfield_3.png"
+ },
+ {
+  "id": "st_airfield_4",
+  "district": "airfield",
+  "set": "airfield",
+  "icon": "cloud",
+  "name": "Fluffy Cloud",
+  "image": "res://assets/ui/stickers/st_airfield_4.png"
+ },
+ {
+  "id": "st_airfield_5",
+  "district": "airfield",
+  "set": "airfield",
+  "icon": "star",
+  "name": "Shooting Star",
+  "image": "res://assets/ui/stickers/st_airfield_5.png"
+ },
+ {
+  "id": "st_airfield_6",
+  "district": "airfield",
+  "set": "airfield",
+  "icon": "trophy",
+  "name": "Air Show Cup",
+  "image": "res://assets/ui/stickers/st_airfield_6.png"
+ },
+ {
+  "id": "st_airfield_7",
+  "district": "airfield",
+  "set": "airfield",
+  "icon": "crown",
+  "name": "Sky Crown",
+  "image": "res://assets/ui/stickers/st_airfield_7.png"
+ },
+ {
+  "id": "st_airfield_8",
+  "district": "airfield",
+  "set": "airfield",
+  "icon": "fireworks",
+  "name": "Fireworks",
+  "image": "res://assets/ui/stickers/st_airfield_8.png"
+ }
+]

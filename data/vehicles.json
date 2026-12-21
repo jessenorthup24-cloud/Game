@@ -1,0 +1,953 @@
+[
+ {
+  "id": "ladybug",
+  "model": "car_263",
+  "name": "Ladybug",
+  "category": "car",
+  "price": 0,
+  "unlock_level": 1,
+  "roles": [
+   "car"
+  ],
+  "engine": "car",
+  "horn": "small_car_horn",
+  "description": "Your trusty little runabout. Smells faintly of mints.",
+  "stats": {
+   "top_speed": 58,
+   "top_speed_kmh": 58,
+   "accel": 0.72,
+   "handling": 0.85
+  },
+  "thumb": "res://assets/vehicles/thumbs/car_263.png",
+  "starter": true
+ },
+ {
+  "id": "red_bicycle",
+  "model": "bike_012",
+  "name": "Red Bicycle",
+  "category": "bike",
+  "price": 100,
+  "unlock_level": 1,
+  "roles": [
+   "bike"
+  ],
+  "engine": "bicycle",
+  "horn": "bicycle_bell_01",
+  "description": "Ding ding! The slowest, happiest way around town.",
+  "stats": {
+   "top_speed": 35,
+   "top_speed_kmh": 35,
+   "accel": 0.55,
+   "handling": 0.95
+  },
+  "thumb": "res://assets/vehicles/thumbs/bike_012.png",
+  "starter": false
+ },
+ {
+  "id": "zippy",
+  "model": "car_259",
+  "name": "Zippy",
+  "category": "car",
+  "price": 150,
+  "unlock_level": 1,
+  "roles": [
+   "car"
+  ],
+  "engine": "electric_car",
+  "horn": "small_car_horn",
+  "description": "A tiny electric city car that parks anywhere.",
+  "stats": {
+   "top_speed": 56,
+   "top_speed_kmh": 56,
+   "accel": 0.8,
+   "handling": 0.9
+  },
+  "thumb": "res://assets/vehicles/thumbs/car_259.png",
+  "starter": false
+ },
+ {
+  "id": "mint_scooter",
+  "model": "bike_011",
+  "name": "Mint Scooter",
+  "category": "bike",
+  "price": 200,
+  "unlock_level": 2,
+  "roles": [
+   "bike"
+  ],
+  "engine": "scooter",
+  "horn": "scooter_horn",
+  "description": "Breezy, minty and perfect for parcels.",
+  "stats": {
+   "top_speed": 48,
+   "top_speed_kmh": 48,
+   "accel": 0.75,
+   "handling": 0.95
+  },
+  "thumb": "res://assets/vehicles/thumbs/bike_011.png",
+  "starter": false
+ },
+ {
+  "id": "post_van",
+  "model": "car_016",
+  "name": "Post Van",
+  "category": "van",
+  "price": 250,
+  "unlock_level": 2,
+  "roles": [
+   "van"
+  ],
+  "engine": "van",
+  "horn": "car_horn_double",
+  "description": "Official parcel hauler of Sunnyside.",
+  "stats": {
+   "top_speed": 55,
+   "top_speed_kmh": 55,
+   "accel": 0.6,
+   "handling": 0.75
+  },
+  "thumb": "res://assets/vehicles/thumbs/car_016.png",
+  "starter": false
+ },
+ {
+  "id": "sunny_cab",
+  "model": "car_033",
+  "name": "Sunny Cab",
+  "category": "taxi",
+  "price": 250,
+  "unlock_level": 2,
+  "roles": [
+   "taxi",
+   "car"
+  ],
+  "engine": "car",
+  "horn": "car_horn_short_02",
+  "description": "Where to, neighbor?",
+  "stats": {
+   "top_speed": 60,
+   "top_speed_kmh": 60,
+   "accel": 0.7,
+   "handling": 0.8
+  },
+  "thumb": "res://assets/vehicles/thumbs/car_033.png",
+  "starter": false
+ },
+ {
+  "id": "sky_hatch",
+  "model": "car_028",
+  "name": "Sky Hatch",
+  "category": "car",
+  "price": 300,
+  "unlock_level": 3,
+  "roles": [
+   "car"
+  ],
+  "engine": "car",
+  "horn": "car_horn_short_01",
+  "description": "Sporty little hatch with a sky-blue smile.",
+  "stats": {
+   "top_speed": 64,
+   "top_speed_kmh": 64,
+   "accel": 0.75,
+   "handling": 0.85
+  },
+  "thumb": "res://assets/vehicles/thumbs/car_028.png",
+  "starter": false
+ },
+ {
+  "id": "pizza_moto",
+  "model": "bike_009",
+  "name": "Delivery Moto",
+  "category": "bike",
+  "price": 350,
+  "unlock_level": 3,
+  "roles": [
+   "bike"
+  ],
+  "engine": "motorbike",
+  "horn": "motorbike_horn",
+  "description": "Hot deliveries, cool breeze.",
+  "stats": {
+   "top_speed": 60,
+   "top_speed_kmh": 60,
+   "accel": 0.85,
+   "handling": 0.9
+  },
+  "thumb": "res://assets/vehicles/thumbs/bike_009.png",
+  "starter": false
+ },
+ {
+  "id": "surf_camper",
+  "model": "car_031",
+  "name": "Surf Camper",
+  "category": "van",
+  "price": 400,
+  "unlock_level": 3,
+  "roles": [
+   "van"
+  ],
+  "engine": "van",
+  "horn": "vintage_horn",
+  "description": "Groovy vibes and a cooler full of lemonade.",
+  "stats": {
+   "top_speed": 54,
+   "top_speed_kmh": 54,
+   "accel": 0.55,
+   "handling": 0.72
+  },
+  "thumb": "res://assets/vehicles/thumbs/car_031.png",
+  "starter": false
+ },
+ {
+  "id": "scoops",
+  "model": "truck_027",
+  "name": "Scoops Ice Cream Van",
+  "category": "van",
+  "price": 450,
+  "unlock_level": 3,
+  "roles": [
+   "icecream",
+   "van"
+  ],
+  "engine": "van",
+  "horn": "bulb_horn_01",
+  "description": "Plays a jingle. Kids come running.",
+  "stats": {
+   "top_speed": 50,
+   "top_speed_kmh": 50,
+   "accel": 0.55,
+   "handling": 0.72
+  },
+  "thumb": "res://assets/vehicles/thumbs/truck_027.png",
+  "starter": false
+ },
+ {
+  "id": "hook_tow",
+  "model": "emergency_016",
+  "name": "Hook Tow Truck",
+  "category": "tow",
+  "price": 500,
+  "unlock_level": 4,
+  "roles": [
+   "tow"
+  ],
+  "engine": "truck",
+  "horn": "truck_air_horn_02",
+  "description": "Gently hauls broken-down cars back to the garage.",
+  "stats": {
+   "top_speed": 55,
+   "top_speed_kmh": 55,
+   "accel": 0.55,
+   "handling": 0.7
+  },
+  "thumb": "res://assets/vehicles/thumbs/emergency_016.png",
+  "starter": false
+ },
+ {
+  "id": "checker_cab",
+  "model": "car_041",
+  "name": "Checker Cab",
+  "category": "taxi",
+  "price": 400,
+  "unlock_level": 4,
+  "roles": [
+   "taxi",
+   "car"
+  ],
+  "engine": "car",
+  "horn": "car_horn_long",
+  "description": "A classic cab with a classic honk.",
+  "stats": {
+   "top_speed": 62,
+   "top_speed_kmh": 62,
+   "accel": 0.7,
+   "handling": 0.8
+  },
+  "thumb": "res://assets/vehicles/thumbs/car_041.png",
+  "starter": false
+ },
+ {
+  "id": "patrol_car",
+  "model": "emergency_014",
+  "name": "Patrol Car",
+  "category": "police",
+  "price": 550,
+  "unlock_level": 5,
+  "roles": [
+   "police",
+   "car"
+  ],
+  "engine": "car",
+  "horn": "car_horn_high",
+  "description": "Helping lost tourists and checking on neighbors.",
+  "stats": {
+   "top_speed": 66,
+   "top_speed_kmh": 66,
+   "accel": 0.75,
+   "handling": 0.82
+  },
+  "thumb": "res://assets/vehicles/thumbs/emergency_014.png",
+  "starter": false
+ },
+ {
+  "id": "ambulance",
+  "model": "emergency_015",
+  "name": "Ambulance",
+  "category": "ambulance",
+  "price": 600,
+  "unlock_level": 5,
+  "roles": [
+   "ambulance"
+  ],
+  "engine": "van",
+  "horn": "car_horn_double",
+  "description": "Mostly delivers soup and good cheer.",
+  "stats": {
+   "top_speed": 60,
+   "top_speed_kmh": 60,
+   "accel": 0.6,
+   "handling": 0.75
+  },
+  "thumb": "res://assets/vehicles/thumbs/emergency_015.png",
+  "starter": false
+ },
+ {
+  "id": "green_minibus",
+  "model": "truck_024",
+  "name": "Little Green Bus",
+  "category": "bus",
+  "price": 500,
+  "unlock_level": 5,
+  "roles": [
+   "bus"
+  ],
+  "engine": "van",
+  "horn": "bus_horn",
+  "description": "A short bus for a short town.",
+  "stats": {
+   "top_speed": 52,
+   "top_speed_kmh": 52,
+   "accel": 0.5,
+   "handling": 0.7
+  },
+  "thumb": "res://assets/vehicles/thumbs/truck_024.png",
+  "starter": false
+ },
+ {
+  "id": "red_pickup",
+  "model": "car_009",
+  "name": "Red Pickup",
+  "category": "truck",
+  "price": 600,
+  "unlock_level": 6,
+  "roles": [
+   "truck",
+   "car"
+  ],
+  "engine": "muscle_car",
+  "horn": "car_horn_short_01",
+  "description": "Hauls hay, crates and the occasional goat.",
+  "stats": {
+   "top_speed": 62,
+   "top_speed_kmh": 62,
+   "accel": 0.7,
+   "handling": 0.75
+  },
+  "thumb": "res://assets/vehicles/thumbs/car_009.png",
+  "starter": false
+ },
+ {
+  "id": "old_red_tractor",
+  "model": "construction_010",
+  "name": "Old Red Tractor",
+  "category": "farm",
+  "price": 600,
+  "unlock_level": 6,
+  "roles": [
+   "farm"
+  ],
+  "engine": "tractor",
+  "horn": "vintage_horn",
+  "description": "Slow, steady and loved by every hen.",
+  "stats": {
+   "top_speed": 36,
+   "top_speed_kmh": 36,
+   "accel": 0.5,
+   "handling": 0.8
+  },
+  "thumb": "res://assets/vehicles/thumbs/construction_010.png",
+  "starter": false
+ },
+ {
+  "id": "farm_stake",
+  "model": "car_026",
+  "name": "Farm Stake Truck",
+  "category": "truck",
+  "price": 650,
+  "unlock_level": 6,
+  "roles": [
+   "farm",
+   "truck"
+  ],
+  "engine": "van",
+  "horn": "vintage_horn",
+  "description": "Wooden sides, sunny disposition.",
+  "stats": {
+   "top_speed": 52,
+   "top_speed_kmh": 52,
+   "accel": 0.55,
+   "handling": 0.72
+  },
+  "thumb": "res://assets/vehicles/thumbs/car_026.png",
+  "starter": false
+ },
+ {
+  "id": "woody_wagon",
+  "model": "car_224",
+  "name": "Woody Wagon",
+  "category": "car",
+  "price": 500,
+  "unlock_level": 6,
+  "roles": [
+   "car"
+  ],
+  "engine": "car",
+  "horn": "car_horn_long",
+  "description": "Wood-paneled and picnic-ready.",
+  "stats": {
+   "top_speed": 62,
+   "top_speed_kmh": 62,
+   "accel": 0.65,
+   "handling": 0.8
+  },
+  "thumb": "res://assets/vehicles/thumbs/car_224.png",
+  "starter": false
+ },
+ {
+  "id": "fire_engine",
+  "model": "emergency_006",
+  "name": "Fire Engine",
+  "category": "fire",
+  "price": 750,
+  "unlock_level": 7,
+  "roles": [
+   "fire"
+  ],
+  "engine": "truck",
+  "horn": "truck_horn_long",
+  "description": "Big, red and very brave.",
+  "stats": {
+   "top_speed": 55,
+   "top_speed_kmh": 55,
+   "accel": 0.55,
+   "handling": 0.68
+  },
+  "thumb": "res://assets/vehicles/thumbs/emergency_006.png",
+  "starter": false
+ },
+ {
+  "id": "double_decker",
+  "model": "truck_013",
+  "name": "Double-Decker",
+  "category": "bus",
+  "price": 800,
+  "unlock_level": 7,
+  "roles": [
+   "bus"
+  ],
+  "engine": "truck",
+  "horn": "bus_horn",
+  "description": "Best views in town from the top deck.",
+  "stats": {
+   "top_speed": 48,
+   "top_speed_kmh": 48,
+   "accel": 0.45,
+   "handling": 0.62
+  },
+  "thumb": "res://assets/vehicles/thumbs/truck_013.png",
+  "starter": false
+ },
+ {
+  "id": "big_green_tractor",
+  "model": "construction_009",
+  "name": "Big Green Tractor",
+  "category": "farm",
+  "price": 850,
+  "unlock_level": 8,
+  "roles": [
+   "farm"
+  ],
+  "engine": "tractor",
+  "horn": "truck_air_horn_01",
+  "description": "The farmers' pride and joy.",
+  "stats": {
+   "top_speed": 40,
+   "top_speed_kmh": 40,
+   "accel": 0.55,
+   "handling": 0.75
+  },
+  "thumb": "res://assets/vehicles/thumbs/construction_009.png",
+  "starter": false
+ },
+ {
+  "id": "flatbed",
+  "model": "truck_021",
+  "name": "Flatbed Truck",
+  "category": "truck",
+  "price": 850,
+  "unlock_level": 8,
+  "roles": [
+   "truck",
+   "construction"
+  ],
+  "engine": "truck",
+  "horn": "truck_air_horn_01",
+  "description": "Carries planks, bricks and big ideas.",
+  "stats": {
+   "top_speed": 54,
+   "top_speed_kmh": 54,
+   "accel": 0.55,
+   "handling": 0.7
+  },
+  "thumb": "res://assets/vehicles/thumbs/truck_021.png",
+  "starter": false
+ },
+ {
+  "id": "dump_truck",
+  "model": "construction_005",
+  "name": "Dump Truck",
+  "category": "construction",
+  "price": 950,
+  "unlock_level": 9,
+  "roles": [
+   "construction"
+  ],
+  "engine": "truck",
+  "horn": "truck_air_horn_02",
+  "description": "Tips gravel with a satisfying rumble.",
+  "stats": {
+   "top_speed": 50,
+   "top_speed_kmh": 50,
+   "accel": 0.5,
+   "handling": 0.65
+  },
+  "thumb": "res://assets/vehicles/thumbs/construction_005.png",
+  "starter": false
+ },
+ {
+  "id": "cement_mixer",
+  "model": "construction_002",
+  "name": "Cement Mixer",
+  "category": "construction",
+  "price": 1000,
+  "unlock_level": 9,
+  "roles": [
+   "construction"
+  ],
+  "engine": "truck",
+  "horn": "truck_horn_long",
+  "description": "Round and round it goes.",
+  "stats": {
+   "top_speed": 48,
+   "top_speed_kmh": 48,
+   "accel": 0.45,
+   "handling": 0.62
+  },
+  "thumb": "res://assets/vehicles/thumbs/construction_002.png",
+  "starter": false
+ },
+ {
+  "id": "pink_cruiser",
+  "model": "car_166",
+  "name": "Pink Cruiser",
+  "category": "car",
+  "price": 950,
+  "unlock_level": 10,
+  "roles": [
+   "car",
+   "taxi"
+  ],
+  "engine": "muscle_car",
+  "horn": "car_horn_long",
+  "description": "Tail fins and a lot of charm.",
+  "stats": {
+   "top_speed": 66,
+   "top_speed_kmh": 66,
+   "accel": 0.65,
+   "handling": 0.78
+  },
+  "thumb": "res://assets/vehicles/thumbs/car_166.png",
+  "starter": false
+ },
+ {
+  "id": "tidy_truck",
+  "model": "construction_007",
+  "name": "Tidy Garbage Truck",
+  "category": "truck",
+  "price": 900,
+  "unlock_level": 10,
+  "roles": [
+   "truck"
+  ],
+  "engine": "truck",
+  "horn": "truck_air_horn_01",
+  "description": "Keeps Sunnyside spotless.",
+  "stats": {
+   "top_speed": 50,
+   "top_speed_kmh": 50,
+   "accel": 0.5,
+   "handling": 0.65
+  },
+  "thumb": "res://assets/vehicles/thumbs/construction_007.png",
+  "starter": false
+ },
+ {
+  "id": "school_bus",
+  "model": "truck_011",
+  "name": "School Bus",
+  "category": "bus",
+  "price": 950,
+  "unlock_level": 10,
+  "roles": [
+   "bus"
+  ],
+  "engine": "truck",
+  "horn": "bus_horn",
+  "description": "Seatbelts on, sing-along optional.",
+  "stats": {
+   "top_speed": 50,
+   "top_speed_kmh": 50,
+   "accel": 0.5,
+   "handling": 0.65
+  },
+  "thumb": "res://assets/vehicles/thumbs/truck_011.png",
+  "starter": false
+ },
+ {
+  "id": "fire_chief",
+  "model": "emergency_012",
+  "name": "Fire Chief",
+  "category": "fire",
+  "price": 1050,
+  "unlock_level": 11,
+  "roles": [
+   "fire",
+   "car"
+  ],
+  "engine": "car",
+  "horn": "car_horn_high",
+  "description": "First on the scene, with a thermos of cocoa.",
+  "stats": {
+   "top_speed": 68,
+   "top_speed_kmh": 68,
+   "accel": 0.75,
+   "handling": 0.8
+  },
+  "thumb": "res://assets/vehicles/thumbs/emergency_012.png",
+  "starter": false
+ },
+ {
+  "id": "rally_mini",
+  "model": "racecar_109",
+  "name": "Rally Mini",
+  "category": "race",
+  "price": 1100,
+  "unlock_level": 11,
+  "roles": [
+   "race",
+   "car"
+  ],
+  "engine": "rally_car",
+  "horn": "small_car_horn",
+  "description": "Small car, big grin.",
+  "stats": {
+   "top_speed": 74,
+   "top_speed_kmh": 74,
+   "accel": 0.9,
+   "handling": 0.95
+  },
+  "thumb": "res://assets/vehicles/thumbs/racecar_109.png",
+  "starter": false
+ },
+ {
+  "id": "hot_rod",
+  "model": "car_238",
+  "name": "Flame Hot Rod",
+  "category": "car",
+  "price": 1200,
+  "unlock_level": 12,
+  "roles": [
+   "car",
+   "race"
+  ],
+  "engine": "muscle_car",
+  "horn": "car_horn_long",
+  "description": "Rumbles politely at stop signs.",
+  "stats": {
+   "top_speed": 74,
+   "top_speed_kmh": 74,
+   "accel": 0.9,
+   "handling": 0.75
+  },
+  "thumb": "res://assets/vehicles/thumbs/car_238.png",
+  "starter": false
+ },
+ {
+  "id": "rally_bug",
+  "model": "racecar_097",
+  "name": "Rally Bug",
+  "category": "race",
+  "price": 1200,
+  "unlock_level": 12,
+  "roles": [
+   "race",
+   "car"
+  ],
+  "engine": "rally_car",
+  "horn": "small_car_horn",
+  "description": "Racing stripes on a friendly face.",
+  "stats": {
+   "top_speed": 76,
+   "top_speed_kmh": 76,
+   "accel": 0.88,
+   "handling": 0.92
+  },
+  "thumb": "res://assets/vehicles/thumbs/racecar_097.png",
+  "starter": false
+ },
+ {
+  "id": "camper_rv",
+  "model": "truck_016",
+  "name": "Camper RV",
+  "category": "van",
+  "price": 1150,
+  "unlock_level": 13,
+  "roles": [
+   "van"
+  ],
+  "engine": "truck",
+  "horn": "vintage_horn",
+  "description": "A tiny home on wheels.",
+  "stats": {
+   "top_speed": 50,
+   "top_speed_kmh": 50,
+   "accel": 0.45,
+   "handling": 0.62
+  },
+  "thumb": "res://assets/vehicles/thumbs/truck_016.png",
+  "starter": false
+ },
+ {
+  "id": "vintage_racer",
+  "model": "racecar_106",
+  "name": "Vintage Racer",
+  "category": "race",
+  "price": 1350,
+  "unlock_level": 13,
+  "roles": [
+   "race"
+  ],
+  "engine": "race_car",
+  "horn": "vintage_horn",
+  "description": "A 1950s speedster with a polished grille.",
+  "stats": {
+   "top_speed": 78,
+   "top_speed_kmh": 78,
+   "accel": 0.92,
+   "handling": 0.9
+  },
+  "thumb": "res://assets/vehicles/thumbs/racecar_106.png",
+  "starter": false
+ },
+ {
+  "id": "orange_thunder",
+  "model": "car_099",
+  "name": "Orange Thunder",
+  "category": "race",
+  "price": 1300,
+  "unlock_level": 14,
+  "roles": [
+   "race",
+   "car"
+  ],
+  "engine": "muscle_car",
+  "horn": "car_horn_long",
+  "description": "Loud paint, gentle soul.",
+  "stats": {
+   "top_speed": 78,
+   "top_speed_kmh": 78,
+   "accel": 0.9,
+   "handling": 0.8
+  },
+  "thumb": "res://assets/vehicles/thumbs/car_099.png",
+  "starter": false
+ },
+ {
+  "id": "roadster",
+  "model": "car_267",
+  "name": "Vintage Roadster",
+  "category": "car",
+  "price": 1450,
+  "unlock_level": 16,
+  "roles": [
+   "car",
+   "taxi"
+  ],
+  "engine": "car",
+  "horn": "vintage_horn",
+  "description": "Sunday-drive royalty.",
+  "stats": {
+   "top_speed": 66,
+   "top_speed_kmh": 66,
+   "accel": 0.65,
+   "handling": 0.8
+  },
+  "thumb": "res://assets/vehicles/thumbs/car_267.png",
+  "starter": false
+ },
+ {
+  "id": "teal_formula",
+  "model": "racecar_092",
+  "name": "Teal Formula",
+  "category": "race",
+  "price": 1550,
+  "unlock_level": 18,
+  "roles": [
+   "race"
+  ],
+  "engine": "race_car",
+  "horn": "car_horn_high",
+  "description": "The fastest thing in Sunnyside. Still stops for ducks.",
+  "stats": {
+   "top_speed": 80,
+   "top_speed_kmh": 80,
+   "accel": 1.0,
+   "handling": 1.0
+  },
+  "thumb": "res://assets/vehicles/thumbs/racecar_092.png",
+  "starter": false
+ },
+ {
+  "id": "pumpkin_car",
+  "model": "car_058",
+  "name": "Pumpkin Car",
+  "category": "car",
+  "price": 0,
+  "unlock_level": 1,
+  "roles": [
+   "car"
+  ],
+  "engine": "car",
+  "horn": "bulb_horn_02",
+  "description": "Grown, not built. Reward for the Maple Square sticker set.",
+  "special": true,
+  "reward_set": "square",
+  "stats": {
+   "top_speed": 58,
+   "top_speed_kmh": 58,
+   "accel": 0.75,
+   "handling": 0.88
+  },
+  "thumb": "res://assets/vehicles/thumbs/car_058.png",
+  "starter": false
+ },
+ {
+  "id": "hot_dog_truck",
+  "model": "truck_014",
+  "name": "Hot Dog Truck",
+  "category": "van",
+  "price": 0,
+  "unlock_level": 1,
+  "roles": [
+   "van",
+   "icecream"
+  ],
+  "engine": "van",
+  "horn": "bulb_horn_01",
+  "description": "Relish the ride! Reward for the Seaside Harbor sticker set.",
+  "special": true,
+  "reward_set": "harbor",
+  "stats": {
+   "top_speed": 52,
+   "top_speed_kmh": 52,
+   "accel": 0.55,
+   "handling": 0.7
+  },
+  "thumb": "res://assets/vehicles/thumbs/truck_014.png",
+  "starter": false
+ },
+ {
+  "id": "garden_cart",
+  "model": "bike_001",
+  "name": "Garden Cart",
+  "category": "car",
+  "price": 0,
+  "unlock_level": 1,
+  "roles": [
+   "car"
+  ],
+  "engine": "golf_cart",
+  "horn": "bicycle_bell_02",
+  "description": "Whisper quiet. Reward for the Clover Farms sticker set.",
+  "special": true,
+  "reward_set": "farms",
+  "stats": {
+   "top_speed": 40,
+   "top_speed_kmh": 40,
+   "accel": 0.7,
+   "handling": 0.95
+  },
+  "thumb": "res://assets/vehicles/thumbs/bike_001.png",
+  "starter": false
+ },
+ {
+  "id": "dino_monster",
+  "model": "car_007",
+  "name": "Dino Monster Truck",
+  "category": "car",
+  "price": 0,
+  "unlock_level": 1,
+  "roles": [
+   "car",
+   "truck"
+  ],
+  "engine": "muscle_car",
+  "horn": "truck_horn_long",
+  "description": "RAWR (politely). Reward for the Ironworks Quarry sticker set.",
+  "special": true,
+  "reward_set": "works",
+  "stats": {
+   "top_speed": 62,
+   "top_speed_kmh": 62,
+   "accel": 0.8,
+   "handling": 0.7
+  },
+  "thumb": "res://assets/vehicles/thumbs/car_007.png",
+  "starter": false
+ },
+ {
+  "id": "neon_cycle",
+  "model": "bike_005",
+  "name": "Neon Light Cycle",
+  "category": "bike",
+  "price": 0,
+  "unlock_level": 1,
+  "roles": [
+   "bike",
+   "race"
+  ],
+  "engine": "motorbike",
+  "horn": "car_horn_high",
+  "description": "From the future, for the future. Reward for the Skyfield sticker set.",
+  "special": true,
+  "reward_set": "airfield",
+  "stats": {
+   "top_speed": 76,
+   "top_speed_kmh": 76,
+   "accel": 0.95,
+   "handling": 0.95
+  },
+  "thumb": "res://assets/vehicles/thumbs/bike_005.png",
+  "starter": false
+ }
+]
