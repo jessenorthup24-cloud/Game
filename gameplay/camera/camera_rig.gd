@@ -57,7 +57,9 @@ func set_target(t: Node3D, snap := true) -> void:
 func shake(amount: float) -> void:
 	_shake = maxf(_shake, amount)
 
-func focus_on(t: Variant, seconds: float) -> void:
+func focus_on(t: Variant, seconds: float, dist := 30.0, pitch_deg := 44.0) -> void:
+	cine_distance = dist
+	cine_pitch_deg = pitch_deg
 	_cine_target = t
 	_cine_total = maxf(seconds, 1.0)
 	_cine_time = 0.0
@@ -115,7 +117,7 @@ func _update_transform(delta: float) -> void:
 		maxs = pv.max_speed
 		if pv.model and delta > 0.0:
 			# frame big trucks wider and little bikes closer
-			var want := clampf(pv.model.size.z / 4.6, 0.82, 1.45)
+			var want := clampf(pv.model.size.z / 4.6, 0.68, 1.45)
 			_veh_scale = GP.damp(_veh_scale, want, 2.0, delta)
 	# lazy yaw follow while moving forward
 	if delta > 0.0:
@@ -123,15 +125,15 @@ func _update_transform(delta: float) -> void:
 		var turn_rate := 1.1 * move_k
 		yaw = GP.damp_angle(yaw, target.global_rotation.y, turn_rate, delta)
 		# look-ahead in velocity direction (+ a constant forward bias so portrait shows the road ahead)
-		var la := vel * 0.55
-		if la.length() > 9.0:
-			la = la.normalized() * 9.0
+		var la := vel * 0.32
+		if la.length() > 5.5:
+			la = la.normalized() * 5.5
 		_look_ahead = GP.damp_v3(_look_ahead, la, 2.5, delta)
 		_speed_zoom = GP.damp(_speed_zoom, clampf(absf(spd) / maxs, 0.0, 1.0), 1.5, delta)
 		focus = GP.damp_v3(focus, tpos, 10.0, delta)
 		focus.y = GP.damp(focus.y, tpos.y, 4.0, delta)
 		_shake = move_toward(_shake, 0.0, delta * 1.6)
-	var fwd_bias := Basis(Vector3.UP, yaw) * Vector3(0, 0, -3.5)
+	var fwd_bias := Basis(Vector3.UP, yaw) * Vector3(0, 0, -2.0)
 	var f := focus + _look_ahead + fwd_bias
 	var dist := _zoom * _veh_scale * (1.0 + 0.14 * _speed_zoom)
 	var pitch := deg_to_rad(pitch_deg)

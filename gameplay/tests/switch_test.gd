@@ -1,6 +1,6 @@
 extends "res://game/main.gd"
 ## Drives each temp/real catalog vehicle in turn, switching in place with the poof (shot.sh friendly).
-var ids := ["car_001", "truck_010", "bike_003", "emergency_005", "car_050"]
+var ids := ["ladybug", "red_bicycle", "fire_engine", "double_decker", "teal_formula", "old_red_tractor"]
 var t := 0.0
 var k := 0
 var _save_backup = null

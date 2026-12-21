@@ -2,7 +2,7 @@
  {
   "id": "square_fountain",
   "district": "square",
-  "name": "Wishing Fountain",
+  "name": "Plaza Fountain",
   "description": "Scrub off the moss and let the water sparkle again. Coins optional, wishes encouraged.",
   "cost": 120,
   "xp": 30,
@@ -22,7 +22,7 @@
  {
   "id": "square_park",
   "district": "square",
-  "name": "Pocket Park",
+  "name": "Maple Park",
   "description": "Benches, tulips and a shady tree for long lunches.",
   "cost": 220,
   "xp": 40,
@@ -42,7 +42,7 @@
  {
   "id": "square_clocktower",
   "district": "square",
-  "name": "Town Clock",
+  "name": "Town Clock Tower",
   "description": "Get the old clock ticking so nobody is late for anything ever again.",
   "cost": 380,
   "xp": 55,
@@ -52,7 +52,7 @@
  {
   "id": "square_market",
   "district": "square",
-  "name": "Saturday Market",
+  "name": "Farmers Market",
   "description": "Colorful stalls full of jam, flowers and gossip.",
   "cost": 480,
   "xp": 60,
@@ -62,7 +62,7 @@
  {
   "id": "harbor_pier",
   "district": "harbor",
-  "name": "Old Pier",
+  "name": "Fishing Pier",
   "description": "New planks for the pier. Perfect for fishing and sunset strolls.",
   "cost": 420,
   "xp": 60,
@@ -72,7 +72,7 @@
  {
   "id": "harbor_lighthouse",
   "district": "harbor",
-  "name": "Lighthouse",
+  "name": "Old Lighthouse",
   "description": "Polish the lamp so the boats always find their way home.",
   "cost": 520,
   "xp": 65,
@@ -102,7 +102,7 @@
  {
   "id": "harbor_boats",
   "district": "harbor",
-  "name": "Boat Club",
+  "name": "Marina Boats",
   "description": "Patch up the dinghies and hoist the bunting.",
   "cost": 880,
   "xp": 85,
@@ -172,7 +172,7 @@
  {
   "id": "farms_greenhouse",
   "district": "farms",
-  "name": "Greenhouse",
+  "name": "Greenhouses",
   "description": "Glass panes and tomato vines. Summer all year round.",
   "cost": 1400,
   "xp": 140,
@@ -212,8 +212,8 @@
  {
   "id": "works_bridge",
   "district": "works",
-  "name": "Quarry Bridge",
-  "description": "A sturdy new bridge so the trucks can take the short way.",
+  "name": "Gantry Crane",
+  "description": "Oil the gears and the big crane will be lifting crates again by lunchtime.",
   "cost": 1500,
   "xp": 160,
   "icon": "build-wall",
@@ -232,8 +232,8 @@
  {
   "id": "works_solar",
   "district": "works",
-  "name": "Solar Garden",
-  "description": "Shiny panels soaking up the sunshine for the whole town.",
+  "name": "Solar Farm",
+  "description": "Rows of shiny panels soaking up sunshine for the whole town.",
   "cost": 1900,
   "xp": 190,
   "icon": "sun",
@@ -242,7 +242,7 @@
  {
   "id": "air_hangar",
   "district": "airfield",
-  "name": "Hangar",
+  "name": "Big Hangar",
   "description": "Roll open the big doors and let the old planes breathe.",
   "cost": 1500,
   "xp": 170,
@@ -272,7 +272,7 @@
  {
   "id": "air_museum",
   "district": "airfield",
-  "name": "Flight Museum",
+  "name": "Air Museum",
   "description": "Vintage wings, shiny propellers and a gift shop.",
   "cost": 2500,
   "xp": 210,
@@ -282,7 +282,7 @@
  {
   "id": "air_diner",
   "district": "airfield",
-  "name": "Skyline Diner",
+  "name": "Runway Diner",
   "description": "Milkshakes and pancakes with a view of the runway.",
   "cost": 3000,
   "xp": 230,
@@ -292,8 +292,8 @@
  {
   "id": "air_raceloop",
   "district": "airfield",
-  "name": "Race Loop",
-  "description": "A cheerful racetrack where every driver gets a medal.",
+  "name": "Race Loop Gantry",
+  "description": "A cheerful start gantry for the race loop, where every driver gets a medal.",
   "cost": 4000,
   "xp": 260,
   "icon": "finish-line",

@@ -179,7 +179,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			dx = signf(dx) * full
 		var mag := clampf((absf(dx) - DEAD_ZONE) / (full - DEAD_ZONE), 0.0, 1.0)
 		_touch_steer = signf(dx) * ease(mag, 1.3)
-		if OS.has_environment("TOUCH_DEBUG"): print("drag start=", _touch_start, " pos=", _touch_pos, " dx=", dx, " steer=", _touch_steer)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_UNPAUSED:

@@ -4,7 +4,7 @@ extends Node3D
 
 const LANE_OFFSET := 1.8
 const DESPAWN_DIST := 190.0
-const SPAWN_MIN := 45.0
+const SPAWN_MIN := 38.0
 const SPAWN_MAX := 150.0
 
 var player: PlayerVehicle
@@ -54,7 +54,7 @@ func _refresh_allowed() -> void:
 		_allowed[i] = unlocked.has(GP.district_at(_pts[i]))
 
 func target_count() -> int:
-	return clampi(5 + Game.restorations.size() * 2, 5, 24)
+	return clampi(7 + Game.restorations.size() * 2, 7, 24)
 
 func _physics_process(delta: float) -> void:
 	if player == null or _pts.is_empty() or not enabled:

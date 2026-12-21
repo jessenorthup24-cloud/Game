@@ -23,6 +23,7 @@ static func _glow_mat(col: Color, alpha := 0.85) -> StandardMaterial3D:
 static func ring(radius: float, col := COL_RING, icon_name := "", beam := true) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Ring"
+	root.add_to_group("gp_marker")
 	var torus := TorusMesh.new()
 	torus.inner_radius = radius - 0.35
 	torus.outer_radius = radius
@@ -44,7 +45,7 @@ static func ring(radius: float, col := COL_RING, icon_name := "", beam := true) 
 	cyl.height = 0.02
 	cyl.radial_segments = 40
 	disc.mesh = cyl
-	disc.material_override = _glow_mat(col, 0.14)
+	disc.material_override = _glow_mat(col, 0.1)
 	disc.position.y = 0.06
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(disc)
@@ -81,7 +82,7 @@ void fragment() {
 	float a = pow(UV.y, 2.2);
 	float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
 	ALBEDO = col.rgb;
-	ALPHA = clamp(a * 0.35 * rim, 0.0, 1.0);
+	ALPHA = clamp(a * 0.22 * rim, 0.0, 1.0);
 }
 """
 		_shared["beam_shader"] = sh
@@ -128,6 +129,7 @@ static func label(text: String, size_px := 64, col := Color(1, 1, 1)) -> Label3D
 static func pin(icon_name: String, col := COL_CORAL, caption := "") -> Node3D:
 	var root := Node3D.new()
 	root.name = "Pin"
+	root.add_to_group("gp_marker")
 	var halo := MeshInstance3D.new()
 	var hm := CylinderMesh.new()
 	hm.top_radius = 3.2
@@ -331,8 +333,8 @@ static func spray() -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = "Spray"
 	var sm := SphereMesh.new()
-	sm.radius = 0.12
-	sm.height = 0.24
+	sm.radius = 0.2
+	sm.height = 0.4
 	sm.radial_segments = 6
 	sm.rings = 3
 	var m := GP.mat(Color(0.75, 0.9, 1.0, 0.85), true)

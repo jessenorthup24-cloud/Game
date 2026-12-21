@@ -924,6 +924,14 @@ func _on_distance(m: float) -> void:
 
 # ---------------------------------------------------------------- districts & music
 func _process(delta: float) -> void:
+	# Director QA: keep the tutorial hint clear of the job offer card.
+	if _hint.visible:
+		var vsz := get_viewport().get_visible_rect().size
+		var hy := vsz.y - _ins.w - BOTTOM_BTN - 300
+		if _offer.visible:
+			hy = minf(hy, _offer.position.y - _hint.size.y - 28)
+		_hint.position.x = (vsz.x - _hint.size.x) / 2
+		_hint.position.y = lerpf(_hint.position.y, hy, clampf(delta * 10.0, 0.0, 1.0))
 	if _hint_timer > 0.0:
 		_hint_timer -= delta
 		if _hint_timer <= 0.0:

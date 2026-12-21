@@ -38,6 +38,7 @@ func _ready() -> void:
 	m.albedo_color = Color(1, 1, 1, 1)
 	_mmi.material_override = m
 	_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mmi.add_to_group("gp_marker")
 	add_child(_mmi)
 	_arrow = MeshInstance3D.new()
 	_arrow.mesh = Markers.arrow_mesh()

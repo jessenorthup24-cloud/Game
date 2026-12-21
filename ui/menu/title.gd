@@ -31,8 +31,6 @@ func _ready() -> void:
 	_build_ui()
 	Audio.music("sunny_morning")
 	Audio.ambience("")
-	if ResourceLoader.exists(GAME_SCENE):
-		ResourceLoader.load_threaded_request(GAME_SCENE)
 	_check_update()
 
 func _town_ready() -> bool:
@@ -52,9 +50,10 @@ func _build_backdrop() -> void:
 			if m is Dictionary and m.get("rect") is Rect2:
 				var r: Rect2 = m.rect
 				_orbit_center = Vector3(r.get_center().x, 0, r.get_center().y)
-				_orbit_radius = maxf(r.size.x, r.size.y) * 0.42
+				_orbit_radius = clampf(maxf(r.size.x, r.size.y) * 0.3, 80.0, 150.0)
 		if town.has_method("set_time_of_day"):
-			town.set_time_of_day(0.62)
+			town.set_time_of_day(0.58)
+		_clear_fog.call_deferred(town)
 		_place_cam()
 		# soft cream veil so UI reads well over the 3D scene
 		var veil_layer := CanvasLayer.new()
@@ -65,8 +64,8 @@ func _build_backdrop() -> void:
 		g.set_color(0, Color(UIKit.CREAM, 0.0))
 		g.set_color(1, Color(UIKit.CREAM, 0.0))
 		g.add_point(0.55, Color(UIKit.CREAM, 0.0))
-		g.add_point(0.85, Color(UIKit.CREAM, 0.55))
-		g.set_color(g.get_point_count() - 1, Color(UIKit.CREAM, 0.8))
+		g.add_point(0.85, Color(UIKit.CREAM, 0.35))
+		g.set_color(g.get_point_count() - 1, Color(UIKit.CREAM, 0.6))
 		var gt := GradientTexture2D.new()
 		gt.gradient = g
 		gt.fill_from = Vector2(0, 0)
@@ -81,12 +80,22 @@ func _build_backdrop() -> void:
 		add_child(layer)
 		layer.add_child(TitleBackdrop.new())
 
+## The gameplay fog is tuned for the close chase camera; push it back for the wide title shot.
+func _clear_fog(town: Node) -> void:
+	for we in town.find_children("*", "WorldEnvironment", true, false):
+		var env: Environment = we.environment
+		if env and env.fog_enabled:
+			env = env.duplicate()
+			env.fog_depth_begin = 260.0
+			env.fog_depth_end = 900.0
+			we.environment = env
+
 func _place_cam() -> void:
 	if _cam == null:
 		return
-	var p := _orbit_center + Vector3(sin(_orbit), 0, cos(_orbit)) * _orbit_radius + Vector3(0, _orbit_radius * 0.62, 0)
+	var p := _orbit_center + Vector3(sin(_orbit), 0, cos(_orbit)) * _orbit_radius + Vector3(0, _orbit_radius * 0.5, 0)
 	_cam.global_position = p
-	_cam.look_at(_orbit_center + Vector3(0, -_orbit_radius * 0.12, 0), Vector3.UP)
+	_cam.look_at(_orbit_center + Vector3(0, _orbit_radius * 0.08, 0), Vector3.UP)
 
 func _process(delta: float) -> void:
 	_orbit += delta * TAU / 140.0
@@ -169,19 +178,8 @@ func _on_play() -> void:
 	if not ResourceLoader.exists(GAME_SCENE):
 		Events.toast.emit("The town isn't ready yet!", "warning")
 		return
-	var packed: PackedScene = null
-	while true:
-		var st := ResourceLoader.load_threaded_get_status(GAME_SCENE)
-		if st == ResourceLoader.THREAD_LOAD_LOADED:
-			packed = ResourceLoader.load_threaded_get(GAME_SCENE)
-			break
-		if st == ResourceLoader.THREAD_LOAD_FAILED or st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			break
-		await get_tree().process_frame
-	if packed:
-		get_tree().change_scene_to_packed(packed)
-	else:
-		get_tree().change_scene_to_file(GAME_SCENE)
+	await get_tree().process_frame
+	get_tree().change_scene_to_file(GAME_SCENE)
 
 func _open_settings() -> void:
 	if _settings_layer:

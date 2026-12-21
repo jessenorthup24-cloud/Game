@@ -1,0 +1,81 @@
+class_name MinimapBaker
+extends RefCounted
+## Draws a stylised top-down map of the town (water, sand, grass by district, roads, buildings, sites).
+## Pixel (0,0) = world (-260,-260); size covers TownWorld.MINIMAP_RECT.
+
+static func bake(town: TownWorld, px: int = 512) -> Image:
+	var rect: Rect2 = TownWorld.MINIMAP_RECT
+	var s := px / rect.size.x
+	var img := Image.create(px, px, false, Image.FORMAT_RGBA8)
+	var grass := {"square": Color("#a9d98c"), "harbor": Color("#a6dba0"), "farms": Color("#c5dc8a"),
+		"works": Color("#c9cfa0"), "airfield": Color("#a8dcab")}
+	for y in px:
+		for x in px:
+			var wx := rect.position.x + (x + 0.5) / s
+			var wz := rect.position.y + (y + 0.5) / s
+			var c: Color
+			var cz := TownWorld.coast_z(wx)
+			if wz > cz:
+				c = Color("#7fcfe0").lerp(Color("#5bb3d4"), clampf((wz - cz) / 40.0, 0, 1))
+			elif wz > cz - 28.0:
+				c = Color("#f6e3b4")
+			elif abs(wx) > 252 or wz < -252:
+				c = Color("#8fc27a")
+			else:
+				c = grass[town.get_district_at(Vector3(wx, 0, wz))]
+			img.set_pixel(x, y, c)
+	# sites (soft footprints)
+	for id in town.sites:
+		var st: Dictionary = town.sites[id]
+		var fp: Vector2 = st.footprint
+		_fill_rect_world(img, rect, s, Vector2(st.pos.x, st.pos.z), fp, st.yaw, Color("#ffd08a"))
+	# buildings
+	for l in town.lots:
+		_fill_rect_world(img, rect, s, l.pos, l.size - Vector2(2, 2), l.yaw, Color("#fff4e0"))
+	# roads
+	for e in TownLayout.EDGES:
+		var a: Vector2 = TownLayout.NODES[e[0]]
+		var b: Vector2 = TownLayout.NODES[e[1]]
+		var w: float = TownLayout.ROAD_WIDTH[e[2]] + (2.0 if e[2] == "town" else 0.0)
+		var col := Color("#ffffff") if e[2] != "pier" else Color("#c79a6b")
+		_line(img, rect, s, a, b, w + 3.0, Color("#7d8593") if e[2] != "pier" else Color("#8a6a4a"))
+		_line(img, rect, s, a, b, w, col)
+	return img
+
+static func _to_px(rect: Rect2, s: float, p: Vector2) -> Vector2:
+	return (p - rect.position) * s
+
+static func _line(img: Image, rect: Rect2, s: float, a: Vector2, b: Vector2, w: float, c: Color) -> void:
+	var pa := _to_px(rect, s, a)
+	var pb := _to_px(rect, s, b)
+	var r := w * s * 0.5
+	var len := pa.distance_to(pb)
+	var steps := int(len) + 1
+	for i in steps + 1:
+		var p := pa.lerp(pb, float(i) / steps)
+		_disc(img, p, r, c)
+
+static func _disc(img: Image, p: Vector2, r: float, c: Color) -> void:
+	var r2 := r * r
+	for y in range(int(p.y - r) - 1, int(p.y + r) + 2):
+		for x in range(int(p.x - r) - 1, int(p.x + r) + 2):
+			if x < 0 or y < 0 or x >= img.get_width() or y >= img.get_height():
+				continue
+			if Vector2(x + 0.5, y + 0.5).distance_squared_to(p) <= r2:
+				img.set_pixel(x, y, c)
+
+static func _fill_rect_world(img: Image, rect: Rect2, s: float, center: Vector2, size: Vector2, yaw: float, c: Color) -> void:
+	var cp := _to_px(rect, s, center)
+	var half := size * s * 0.5
+	var rad := half.length() + 1
+	var ca := cos(yaw); var sa := sin(yaw)
+	for y in range(int(cp.y - rad), int(cp.y + rad) + 1):
+		for x in range(int(cp.x - rad), int(cp.x + rad) + 1):
+			if x < 0 or y < 0 or x >= img.get_width() or y >= img.get_height():
+				continue
+			var d := Vector2(x + 0.5, y + 0.5) - cp
+			# rotate into local space (world yaw rotates around +Y: x' = x cos + z sin)
+			var lx := d.x * ca - d.y * sa
+			var lz := d.x * sa + d.y * ca
+			if abs(lx) <= half.x and abs(lz) <= half.y:
+				img.set_pixel(x, y, c.lerp(Color("#2d3142"), 0.06 if (abs(lx) > half.x - 1 or abs(lz) > half.y - 1) else 0.0))

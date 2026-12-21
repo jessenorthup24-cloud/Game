@@ -16,7 +16,7 @@ func _ready() -> void:
 	# never pollute the shared user save with test rewards
 	if FileAccess.file_exists(Game.SAVE_PATH):
 		_save_backup = FileAccess.get_file_as_string(Game.SAVE_PATH)
-	GP.debug_all_districts = true
+	GP.debug_all_districts = OS.get_environment("ALLD") != "0"
 	if OS.get_environment("TMPVEH") == "1" and not FileAccess.file_exists(VehicleDB.CATALOG):
 		VehicleDB.catalog_path = "res://gameplay/tests/_tmpveh/catalog.json"
 		VehicleDB.reload()

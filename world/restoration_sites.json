@@ -1,0 +1,302 @@
+[
+ {
+  "id": "square_fountain",
+  "district": "square",
+  "title": "Plaza Fountain",
+  "pos": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ {
+  "id": "square_bakery",
+  "district": "square",
+  "title": "Sunny Bakery",
+  "pos": [
+   -14.0,
+   0.0,
+   -46.0
+  ]
+ },
+ {
+  "id": "square_park",
+  "district": "square",
+  "title": "Maple Park",
+  "pos": [
+   67.0,
+   0.0,
+   0.0
+  ]
+ },
+ {
+  "id": "square_cafe",
+  "district": "square",
+  "title": "Corner Cafe",
+  "pos": [
+   -12.0,
+   0.0,
+   46.0
+  ]
+ },
+ {
+  "id": "square_clocktower",
+  "district": "square",
+  "title": "Town Clock Tower",
+  "pos": [
+   14.0,
+   0.0,
+   -48.0
+  ]
+ },
+ {
+  "id": "square_market",
+  "district": "square",
+  "title": "Farmers Market",
+  "pos": [
+   -67.0,
+   0.0,
+   0.0
+  ]
+ },
+ {
+  "id": "harbor_pier",
+  "district": "harbor",
+  "title": "Fishing Pier",
+  "pos": [
+   0.0,
+   0.0,
+   196.0
+  ]
+ },
+ {
+  "id": "harbor_lighthouse",
+  "district": "harbor",
+  "title": "Old Lighthouse",
+  "pos": [
+   -205.0,
+   0.0,
+   175.0
+  ]
+ },
+ {
+  "id": "harbor_beachhuts",
+  "district": "harbor",
+  "title": "Beach Huts",
+  "pos": [
+   -125.0,
+   0.0,
+   172.0
+  ]
+ },
+ {
+  "id": "harbor_icecream",
+  "district": "harbor",
+  "title": "Ice Cream Kiosk",
+  "pos": [
+   55.0,
+   0.0,
+   166.0
+  ]
+ },
+ {
+  "id": "harbor_boats",
+  "district": "harbor",
+  "title": "Marina Boats",
+  "pos": [
+   -55.0,
+   0.0,
+   200.0
+  ]
+ },
+ {
+  "id": "harbor_promenade",
+  "district": "harbor",
+  "title": "Seaside Promenade",
+  "pos": [
+   -60.0,
+   0.0,
+   162.0
+  ]
+ },
+ {
+  "id": "farms_barn",
+  "district": "farms",
+  "title": "Big Red Barn",
+  "pos": [
+   -200.0,
+   0.0,
+   -70.0
+  ]
+ },
+ {
+  "id": "farms_orchard",
+  "district": "farms",
+  "title": "Apple Orchard",
+  "pos": [
+   -205.0,
+   0.0,
+   5.0
+  ]
+ },
+ {
+  "id": "farms_windmill",
+  "district": "farms",
+  "title": "Windmill",
+  "pos": [
+   -215.0,
+   0.0,
+   -205.0
+  ]
+ },
+ {
+  "id": "farms_stand",
+  "district": "farms",
+  "title": "Farm Stand",
+  "pos": [
+   -140.0,
+   0.0,
+   50.0
+  ]
+ },
+ {
+  "id": "farms_pond",
+  "district": "farms",
+  "title": "Duck Pond",
+  "pos": [
+   -140.0,
+   0.0,
+   -95.0
+  ]
+ },
+ {
+  "id": "farms_greenhouse",
+  "district": "farms",
+  "title": "Greenhouses",
+  "pos": [
+   -235.0,
+   0.0,
+   75.0
+  ]
+ },
+ {
+  "id": "works_warehouse",
+  "district": "works",
+  "title": "Warehouse",
+  "pos": [
+   205.0,
+   0.0,
+   -58.0
+  ]
+ },
+ {
+  "id": "works_sawmill",
+  "district": "works",
+  "title": "Sawmill",
+  "pos": [
+   240.0,
+   0.0,
+   18.0
+  ]
+ },
+ {
+  "id": "works_garage",
+  "district": "works",
+  "title": "Repair Garage",
+  "pos": [
+   140.0,
+   0.0,
+   62.0
+  ]
+ },
+ {
+  "id": "works_bridge",
+  "district": "works",
+  "title": "Gantry Crane",
+  "pos": [
+   201.0,
+   0.0,
+   107.0
+  ]
+ },
+ {
+  "id": "works_depot",
+  "district": "works",
+  "title": "Truck Depot",
+  "pos": [
+   150.0,
+   0.0,
+   172.0
+  ]
+ },
+ {
+  "id": "works_solar",
+  "district": "works",
+  "title": "Solar Farm",
+  "pos": [
+   238.0,
+   0.0,
+   155.0
+  ]
+ },
+ {
+  "id": "air_hangar",
+  "district": "airfield",
+  "title": "Big Hangar",
+  "pos": [
+   68.0,
+   0.0,
+   -150.0
+  ]
+ },
+ {
+  "id": "air_tower",
+  "district": "airfield",
+  "title": "Control Tower",
+  "pos": [
+   -62.0,
+   0.0,
+   -150.0
+  ]
+ },
+ {
+  "id": "air_lights",
+  "district": "airfield",
+  "title": "Runway Lights",
+  "pos": [
+   75.0,
+   0.0,
+   -203.0
+  ]
+ },
+ {
+  "id": "air_museum",
+  "district": "airfield",
+  "title": "Air Museum",
+  "pos": [
+   150.0,
+   0.0,
+   -150.0
+  ]
+ },
+ {
+  "id": "air_diner",
+  "district": "airfield",
+  "title": "Runway Diner",
+  "pos": [
+   -80.0,
+   0.0,
+   -110.0
+  ]
+ },
+ {
+  "id": "air_raceloop",
+  "district": "airfield",
+  "title": "Race Loop Gantry",
+  "pos": [
+   232.0,
+   0.0,
+   -203.0
+  ]
+ }
+]

@@ -136,6 +136,9 @@ func _ensure_offers() -> void:
 				pool.append(t)
 		var type: String = pool[_rng.randi() % pool.size()]
 		var offer := _make_offer(type)
+		if offer.is_empty() and tries > 6:
+			# nothing this vehicle specialises in is available here yet: everyone can deliver parcels
+			offer = _make_offer("parcel" if _rng.randf() < 0.6 else "taxi")
 		if not offer.is_empty():
 			_add_offer(offer)
 	Events.job_offers_changed.emit()
@@ -250,6 +253,11 @@ func _district_name(d: String) -> String:
 	var row := Game.find_row("districts", d)
 	return str(row.get("name", DISTRICT_NAMES.get(d, d.capitalize())))
 
+func _toward(a: Vector3, b: Vector3, d: float) -> Vector3:
+	var v := b - a
+	v.y = 0.0
+	return a if v.length() < 0.1 else a + v.normalized() * minf(d, v.length())
+
 ## Move a kerb-side spot onto the near edge of the road so rings are easy to drive into.
 func road_snap(pos: Vector3) -> Vector3:
 	var rp := GP.nearest_road(pos)
@@ -282,7 +290,7 @@ func _plan(type: String, start: Dictionary, districts: Array) -> Dictionary:
 			var ex := []
 			var from := sp
 			for i in n:
-				var h := _pick_dest(["house"], districts, from, 50.0, 160.0, ex)
+				var h := _pick_dest(["house"], districts, from, 70.0, 200.0, ex)
 				if h.is_empty():
 					break
 				ex.append(h.get("id", ""))
@@ -334,7 +342,7 @@ func _plan(type: String, start: Dictionary, districts: Array) -> Dictionary:
 			var s := _pick_dest(["smoke"], districts, sp, 90.0, 260.0)
 			if s.is_empty():
 				return {}
-			stages.append(_stage("hold", s.pos, "Park in the ring and hold still to spray", 7.0, 3.0, {"icon": "fire", "smoke": true}))
+			stages.append(_stage("hold", s.pos, "Park in the ring and hold still to spray", 6.0, 3.0, {"icon": "fire", "smoke": true, "smoke_at": _toward(s.pos, s.get("building", s.pos), 3.0)}))
 			pts.append(s.pos)
 			desc = "Smoke reported nearby. Lights on, let's go!"
 			gold = "Gold star: arrive quickly"
@@ -793,7 +801,8 @@ func _on_stage_enter(_i: int, st: Dictionary) -> void:
 	if st.get("smoke", false) and _smoke == null:
 		_smoke = Markers.smoke()
 		add_child(_smoke)
-		_smoke.global_position = p + Vector3(0, 1.0, 0)
+		var sp: Vector3 = st.get("smoke_at", p)
+		_smoke.global_position = sp + Vector3(0, 1.2, 0)
 		_smoke.emitting = true
 
 func _on_stage_done(_i: int, st: Dictionary) -> void:
@@ -1074,7 +1083,7 @@ func _tick_job(delta: float) -> void:
 					Events.toast.emit("Lift your thumb to stop in the ring", "hint")
 			_set_ring_progress(_hold_t / maxf(float(st.hold), 0.01))
 			if active.type == "fire":
-				_update_spray(inside and kmh < 6.0, st.get("spot", st.pos), _hold_t / float(st.hold))
+				_update_spray(inside and kmh < 6.0, st.get("smoke_at", st.get("spot", st.pos)), _hold_t / float(st.hold))
 			if _hold_t >= float(st.hold):
 				_complete_stage()
 				return
@@ -1100,7 +1109,7 @@ func _set_ring_progress(p: float) -> void:
 			var disc := n.get_node_or_null("Disc") as MeshInstance3D
 			if disc and disc.material_override:
 				var m := disc.material_override as StandardMaterial3D
-				m.albedo_color.a = 0.14 + 0.3 * clampf(p, 0.0, 1.0)
+				m.albedo_color.a = 0.1 + 0.3 * clampf(p, 0.0, 1.0)
 
 func _update_spray(on: bool, target: Vector3, progress: float) -> void:
 	if _spray == null and on:

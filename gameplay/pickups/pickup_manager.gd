@@ -34,6 +34,7 @@ func _spawn_all() -> void:
 		if not unlocked.has(s.get("district", GP.district_at(s.pos))):
 			continue
 		var n := _make_sticker(id)
+		n.add_to_group("gp_marker")
 		add_child(n)
 		n.global_position = s.pos
 		_stickers[id] = n
@@ -56,6 +57,7 @@ func _spawn_all() -> void:
 			var mk: Node3D = null
 			if not Game.is_restored(id):
 				mk = Markers.icon_sprite("hammer", 1.8)
+				mk.add_to_group("gp_marker")
 				add_child(mk)
 				mk.global_position = site.pos + Vector3.UP * 7.0
 				var tw := mk.create_tween().set_loops()
@@ -193,13 +195,13 @@ func _take_photo(id: String) -> void:
 	var ring: Node3D = v.node
 	var spot: Dictionary = v.spot
 	var yaw: float = float(spot.get("yaw", player.rotation.y))
-	var look_at: Vector3 = spot.pos + Basis(Vector3.UP, yaw) * Vector3(0, 0, -10.0)
+	var look_at: Vector3 = spot.pos + Basis(Vector3.UP, yaw) * Vector3(0, 0, -26.0)
 	var prev_ap = player.autopilot
 	player.input_enabled = false
 	player.release_touch()
 	player.autopilot = func(_d): return {"throttle": 0.0, "steer": 0.0, "brake": true}
 	ring.pop_out_free()
-	cam.focus_on(look_at, 4.2)
+	cam.focus_on(look_at, 4.2, 36.0, 26.0)
 	Events.toast.emit("What a view! Say cheese...", "camera")
 	await get_tree().create_timer(2.6).timeout
 	# hide UI layers for a clean postcard
@@ -208,6 +210,10 @@ func _take_photo(id: String) -> void:
 		if cl.visible:
 			cl.visible = false
 			hidden.append(cl)
+	for mk in get_tree().get_nodes_in_group("gp_marker"):
+		if mk is Node3D and mk.visible:
+			mk.visible = false
+			hidden.append(mk)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await get_tree().process_frame

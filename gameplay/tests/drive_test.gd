@@ -13,3 +13,6 @@ func _ap(delta: float) -> Dictionary:
 func _physics_process(_d: float) -> void:
 	if Engine.get_physics_frames() % 30 == 0:
 		print("t=%.1f pos=%s kmh=%.1f yaw=%.2f skid=%.2f" % [t, player.global_position, player.kmh, player.rotation.y, player.skid])
+func _process(_d: float) -> void:
+	if Engine.get_process_frames() % 120 == 0:
+		print("[traffic] cars=", traffic.cars.size(), " ready_models=", VehicleDB.ready_traffic_models().size(), " peds=", peds.beans.size())

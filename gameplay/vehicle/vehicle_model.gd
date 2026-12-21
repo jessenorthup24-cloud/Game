@@ -170,9 +170,9 @@ func _build_lights(with_spot: bool) -> void:
 		_head_spot = SpotLight3D.new()
 		_head_spot.position = Vector3(0, y + 0.2, aabb.position.z - 0.1)
 		_head_spot.rotation_degrees = Vector3(-12, 0, 0)
-		_head_spot.spot_range = 22.0
+		_head_spot.spot_range = 26.0
 		_head_spot.spot_angle = 38.0
-		_head_spot.light_energy = 3.0
+		_head_spot.light_energy = 6.0
 		_head_spot.light_color = Color(1.0, 0.9, 0.7)
 		_head_spot.shadow_enabled = false
 		_head_spot.visible = false
