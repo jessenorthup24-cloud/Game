@@ -1,0 +1,6 @@
+.godot/
+/build/
+*.tmp
+/tools/qa/out/
+export_credentials.cfg
+*.keystore
