@@ -3,6 +3,8 @@ extends MenuPage
 
 func refresh() -> void:
 	clear()
+	if Game.tutorial_step == 6:   # HUD T_RESTORE: first project
+		list.add_child(_tutorial_card())
 	list.add_child(_summary())
 	for d in Game.table("districts"):
 		list.add_child(_district(d))
@@ -142,3 +144,21 @@ func _shake_coins() -> void:
 		for i in 4:
 			t.tween_property(l, "position:x", l.position.x + (8 if i % 2 == 0 else -8), 0.04)
 		t.tween_property(l, "position:x", l.position.x, 0.04)
+
+## First-session hint: what this screen is for and what to tap.
+func _tutorial_card() -> Control:
+	var p := UIKit.panel("Card")
+	var sb := UIKit.sb("Card")
+	sb.bg_color = UIKit.TEAL
+	p.add_theme_stylebox_override("panel", sb)
+	var h := UIKit.hbox(18)
+	h.add_child(UIKit.icon_rect("home", 84, "color"))
+	var l := UIKit.label("Restore a project you can afford: tap its Restore button. Each project wakes up part of town and gives Town Spirit for your level.", "Light", HORIZONTAL_ALIGNMENT_LEFT, true)
+	l.add_theme_font_size_override("font_size", 30)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	p.add_child(h)
+	var t := p.create_tween().set_loops()
+	t.tween_property(p, "modulate", Color(1.08, 1.08, 1.08), 0.6)
+	t.tween_property(p, "modulate", Color.WHITE, 0.6)
+	return p

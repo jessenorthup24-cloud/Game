@@ -5,6 +5,7 @@ var _save_backup = null
 func _ready() -> void:
 	if FileAccess.file_exists(Game.SAVE_PATH):
 		_save_backup = FileAccess.get_file_as_string(Game.SAVE_PATH)
+	Game.seen_howto = true   # keep the How-to-play storybook from pausing tests
 	super._ready()
 	traffic.enabled = false
 	traffic.clear_all()

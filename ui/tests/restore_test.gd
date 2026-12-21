@@ -4,6 +4,7 @@ var f := 0
 func _ready() -> void:
 	Game.persist = false
 	Game.tutorial_step = 99
+	Game.seen_howto = true
 	Game.first_run = false
 	Game.restorations = []
 	add_child(load("res://game/Main.tscn").instantiate())

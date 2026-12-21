@@ -54,7 +54,8 @@ func _refresh_allowed() -> void:
 		_allowed[i] = unlocked.has(GP.district_at(_pts[i]))
 
 func target_count() -> int:
-	return clampi(7 + Game.restorations.size() * 2, 7, 24)
+	var n := clampi(7 + Game.restorations.size() * 2, 7, 24)
+	return n / 2 if Game.settings.get("quality", "high") == "low" else n   # battery saver: half the traffic
 
 func _physics_process(delta: float) -> void:
 	if player == null or _pts.is_empty() or not enabled:

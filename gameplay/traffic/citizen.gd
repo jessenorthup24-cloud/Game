@@ -1,0 +1,155 @@
+class_name Citizen
+extends Node3D
+## A townsperson: one of the Quaternius CC0 characters in res://assets/citizens/ (replaces the old bean).
+## Callers move it exactly like the bean (set global_position, tween it, scale it); the citizen picks its own
+## animation from how fast it is being moved: Idle, Walk or Run, Jump when it is hopped, Victory on cheer().
+
+const DIR := "res://assets/citizens/"
+const ALL := [
+	"casual_male", "casual_female", "casual2_male", "casual2_female", "casual3_male", "casual3_female", "casual_bald",
+	"chef_male", "chef_female", "chef_hat", "cowboy_male", "cowboy_female", "cowboy_hair",
+	"doctor_male_young", "doctor_female_young", "doctor_male_old", "doctor_female_old",
+	"kimono_male", "kimono_female", "oldclassy_male", "oldclassy_female", "suit_male", "suit_female",
+	"worker_male", "worker_female", "pirate_male", "pirate_female", "pug", "cow",
+]
+## Half the people in these districts come from the local crowd.
+const LOCALS := {
+	"farms": ["cowboy_male", "cowboy_female", "cowboy_hair", "worker_male", "worker_female", "cow"],
+	"works": ["worker_male", "worker_female", "casual_bald", "casual2_male"],
+	"harbor": ["pirate_male", "pirate_female", "casual_female", "casual3_male", "kimono_female"],
+	"square": ["chef_male", "chef_female", "chef_hat", "suit_male", "suit_female", "doctor_male_young", "doctor_female_old"],
+}
+## The pack ships every character with a near-black "Skin" material; townsfolk get natural tones instead.
+const SKIN_TONES := [Color(1.0, 0.86, 0.74), Color(0.98, 0.78, 0.64), Color(0.92, 0.72, 0.56), Color(0.78, 0.56, 0.4),
+	Color(0.62, 0.43, 0.3), Color(0.45, 0.31, 0.22)]
+const NO_RETINT := ["pug", "cow"]   # mascot costumes keep their own colours
+const MODEL_SCALE := 0.42      # model is ~3.3 units tall; x root scale 1.3 => ~1.8 m
+const FAR := 75.0              # beyond this from the camera the animation is paused
+
+static var _cache := {}
+static var _skin_mats := {}
+
+var anim: AnimationPlayer
+var _last := Vector3.ZERO
+var _speed := 0.0
+var _one_shot := 0.0
+var _check_t := 0.0
+var _far := false
+
+static func make(seed_ := -1, scale_ := 1.0, district := "", stem := "") -> Citizen:
+	var rng := RandomNumberGenerator.new()
+	if seed_ >= 0:
+		rng.seed = seed_
+	else:
+		rng.randomize()
+	var pool: Array = ALL
+	if LOCALS.has(district) and rng.randf() < 0.5:
+		pool = LOCALS[district]
+	if stem == "":
+		stem = pool[rng.randi() % pool.size()]
+	var c := Citizen.new()
+	c.name = "Bean"
+	var ps: PackedScene = _cache.get(stem)
+	if ps == null:
+		ps = load(DIR + stem + ".glb")
+		_cache[stem] = ps
+	if ps:
+		var model: Node3D = ps.instantiate()
+		model.rotation.y = PI          # glTF faces +Z; the game's forward is -Z (like the bean's eyes)
+		model.scale = Vector3.ONE * MODEL_SCALE
+		c.add_child(model)
+		if not NO_RETINT.has(stem):
+			_tint_skin(model, rng.randi() % SKIN_TONES.size())
+		var aps := model.find_children("*", "AnimationPlayer", true, false)
+		if aps.size() > 0:
+			c.anim = aps[0]
+	c.scale = Vector3.ONE * scale_ * 1.3
+	return c
+
+static var _eye_mat: StandardMaterial3D
+
+static func _tint_skin(model: Node, tone: int) -> void:
+	if _eye_mat == null:
+		# "Face" is the eye shapes; on the original black skin the skin read as pupils, so on light skin
+		# the eyes become plain ink dots instead of empty white ovals.
+		_eye_mat = StandardMaterial3D.new()
+		_eye_mat.albedo_color = Color(0.16, 0.17, 0.24)
+		_eye_mat.roughness = 0.4
+		_eye_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if not _skin_mats.has(tone):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = SKIN_TONES[tone]
+		m.roughness = 0.6
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_skin_mats[tone] = m
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		if mesh == null:
+			continue
+		for i in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(i)
+			if mat and mat.resource_name == "Skin":
+				(mi as MeshInstance3D).set_surface_override_material(i, _skin_mats[tone])
+			elif mat and mat.resource_name == "Face":
+				(mi as MeshInstance3D).set_surface_override_material(i, _eye_mat)
+
+func _ready() -> void:
+	_last = global_position
+	if anim == null:
+		return
+	for a in ["Idle", "Walk", "Run"]:
+		if anim.has_animation(a):
+			anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+	if anim.has_animation("Idle"):
+		anim.play("Idle")
+		anim.seek(randf() * anim.current_animation_length, true)   # don't breathe in sync
+
+## Little celebration (honked at, served ice cream, dropped off).
+func cheer() -> void:
+	if anim and anim.has_animation("Victory"):
+		anim.play("Victory", 0.15)
+		anim.speed_scale = 1.0
+		_one_shot = minf(anim.get_animation("Victory").length, 1.8)
+
+func _process(delta: float) -> void:
+	if anim == null:
+		return
+	_check_t -= delta
+	if _check_t <= 0.0:
+		_check_t = 0.5
+		var cam := get_viewport().get_camera_3d()
+		var far := cam != null and cam.global_position.distance_to(global_position) > FAR
+		if far != _far:
+			_far = far
+			anim.active = not far
+	if _far:
+		_last = global_position
+		return
+	var p := global_position
+	var dt := maxf(delta, 0.0001)
+	var v := Vector2(p.x - _last.x, p.z - _last.z).length() / dt
+	var vy := (p.y - _last.y) / dt
+	_last = p
+	_speed = lerpf(_speed, v, 1.0 - exp(-8.0 * delta))
+	if _one_shot > 0.0:
+		_one_shot -= delta
+		return
+	if vy > 2.0 and anim.has_animation("Jump"):
+		anim.play("Jump", 0.08)
+		anim.speed_scale = 1.6
+		_one_shot = 0.4
+		return
+	var want := "Idle"
+	var sc := 1.0
+	if _speed > 3.2 and anim.has_animation("Run"):
+		want = "Run"
+		sc = clampf(_speed / 4.5, 0.7, 1.5)
+	elif _speed > 3.2:
+		want = "Walk"      # a few characters (casual_bald) ship without a run cycle: hurry-walk instead
+		sc = clampf(_speed / 1.4, 1.0, 2.2)
+	elif _speed > 0.25:
+		want = "Walk"
+		sc = clampf(_speed / 1.4, 0.6, 1.6)
+	if anim.current_animation != want:
+		anim.play(want, 0.2)
+	anim.speed_scale = sc

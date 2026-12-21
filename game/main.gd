@@ -97,9 +97,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_switch_vehicle(id: String) -> void:
 	if _switching or id == "" or (player and id == player.vehicle_id):
 		return
-	if Game.current_vehicle != id and Game.is_vehicle_unlocked(id):
-		Game.select_vehicle(id)     # re-emits vehicle_selected; guarded by _switching / same id
-	_switching = true
+	_switching = true   # set first: Game.select_vehicle below re-emits vehicle_selected into this handler
 	var pos := player.global_position
 	VehicleFX.poof(self, pos + Vector3.UP * 1.0, Color(1, 1, 1, 0.95), 1.3, 26)
 	GP.sfx("door_close_0%d" % (randi() % 2 + 1), pos)
@@ -110,6 +108,8 @@ func _on_switch_vehicle(id: String) -> void:
 	player.visual.scale = Vector3(0.2, 0.2, 0.2)
 	var tw := create_tween()
 	tw.tween_property(player.visual, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if Game.current_vehicle != id and Game.is_vehicle_unlocked(id):
+		Game.select_vehicle(id)
 	Events.player_vehicle_spawned.emit(player)
 	GP.haptic(30, 0.4)
 	_switching = false

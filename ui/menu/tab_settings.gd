@@ -5,6 +5,23 @@ var _reset_armed := false
 
 func refresh() -> void:
 	clear()
+	list.add_child(section("How to play"))
+	var help := UIKit.panel("Card")
+	var hv := UIKit.vbox(14)
+	var how := UIKit.button("How Sunnyside works", "TealButton", "help", 100)
+	how.add_theme_constant_override("icon_max_width", 48)
+	how.pressed.connect(func() -> void: HowToPlay.open(get_tree()))
+	hv.add_child(how)
+	if menu and menu.has_method("close_then"):   # in-game menu only (not the title screen)
+		var tips := UIKit.button("Show first-drive tips again", "SoftButton", "touch-hold", 96)
+		tips.add_theme_constant_override("icon_max_width", 44)
+		tips.pressed.connect(func() -> void:
+			Game.tutorial_step = 0
+			Game.mark_dirty()
+			menu.close_then(func() -> void: Events.hud_hint.emit("Touch and hold anywhere to drive", "touch-hold", 9999.0)))
+		hv.add_child(tips)
+	help.add_child(hv)
+	list.add_child(help)
 	var audio := UIKit.panel("Card")
 	var av := UIKit.vbox(18)
 	av.add_child(_slider("Music", "music-volume", "music", 0.0, 1.0))
@@ -143,5 +160,5 @@ func _reset() -> Control:
 	return v
 
 func _credits() -> Control:
-	var l := UIKit.label("Sunnyside v%s\nFonts: Fredoka & Nunito (SIL OFL). Icons: Game UI System Icons. Vehicle sounds: Vehicle SFX pack. Music made with love for Sunnyside." % ProjectSettings.get_setting("application/config/version", "1.0"), "Caption", HORIZONTAL_ALIGNMENT_CENTER, true)
+	var l := UIKit.label("Sunnyside v%s\nFonts: Fredoka & Nunito (SIL OFL). Icons: Game UI System Icons. Townsfolk: Quaternius (CC0). Vehicle sounds: Vehicle SFX pack. Music made with love for Sunnyside." % ProjectSettings.get_setting("application/config/version", "1.0"), "Caption", HORIZONTAL_ALIGNMENT_CENTER, true)
 	return l

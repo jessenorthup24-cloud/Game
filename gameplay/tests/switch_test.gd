@@ -10,6 +10,7 @@ func _ready() -> void:
 	if not FileAccess.file_exists(VehicleDB.CATALOG):
 		VehicleDB.catalog_path = "res://gameplay/tests/_tmpveh/catalog.json"
 		VehicleDB.reload()
+	Game.seen_howto = true   # keep the How-to-play storybook from pausing tests
 	super._ready()
 	traffic.enabled = false
 	player.set_vehicle(ids[0])

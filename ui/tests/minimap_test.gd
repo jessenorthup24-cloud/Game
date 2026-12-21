@@ -7,6 +7,7 @@ var yaw := 0.0
 func _ready() -> void:
 	Game.persist = false
 	Game.tutorial_step = 99
+	Game.seen_howto = true
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0:
 		yaw = deg_to_rad(float(a[0]))

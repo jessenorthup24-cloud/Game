@@ -1,0 +1,2 @@
+Citizens: "Ultimate Animated Character Pack" by Quaternius (quaternius.com), CC0 1.0 (public domain).
+Converted to .glb with only the Idle, Walk, Run, Victory and Jump animations kept.

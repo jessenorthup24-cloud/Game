@@ -29,6 +29,21 @@ func active() -> Array:
 
 func _fill() -> void:
 	var list := active()
+	# A wish that finished but was saved before its 2.5 s replacement ran (app closed / backgrounded)
+	# would otherwise sit in its slot forever. Swap any finished wishes for fresh ones.
+	for i in range(list.size() - 1, -1, -1):
+		var old: Dictionary = list[i]
+		if old.get("done", false):
+			var others := list.duplicate()
+			others.remove_at(i)
+			var nw := _make_wish(others)
+			if nw.is_empty():
+				list.remove_at(i)
+			else:
+				list[i] = nw
+		else:
+			# saves from v1.0.x baked "1 hidden stickers" style text into the wish
+			old["text"] = str(old.get("text", "")).replace(" 1 hidden stickers", " 1 hidden sticker").replace(" 1 gold star jobs", " 1 gold star job")
 	var guard := 0
 	while list.size() < ACTIVE_COUNT and guard < 20:
 		guard += 1
@@ -89,7 +104,11 @@ func _make_wish(existing: Array) -> Dictionary:
 					continue
 		pool.append(t)
 	if pool.is_empty():
-		pool = templates.duplicate()
+		for t in templates:
+			if not (t.get("type", "") in ["job", "job_district", "drive_vehicle"]):
+				pool.append(t)
+	if pool.is_empty():
+		return {}
 	var t: Dictionary = pool[randi() % pool.size()]
 	var g: Array = t.get("goal", [1, 1])
 	var goal := randi_range(int(g[0]), int(g[1]))
@@ -101,7 +120,7 @@ func _make_wish(existing: Array) -> Dictionary:
 		"reward": int(round(float(t.get("reward", 80)) * lv_mult * (0.6 + 0.4 * goal / maxf(1.0, float(g[1]))) / 5.0)) * 5,
 	}
 	var text: String = t.get("text", "")
-	text = text.replace("{n}", str(goal))
+	text = text.replace("{n}", str(goal)).replace("{s}", "" if goal == 1 else "s")
 	match t.type:
 		"job":
 			var jts := _possible_job_types()
@@ -120,9 +139,6 @@ func _make_wish(existing: Array) -> Dictionary:
 				vid = Game.unlocked_vehicles[(Game.unlocked_vehicles.find(vid) + 1) % Game.unlocked_vehicles.size()]
 			w["vehicle"] = vid
 			text = text.replace("{vehicle}", Game.vehicle_row(vid).get("name", "car"))
-		"restore":
-			if goal > 1:
-				text += "s"
 	w["text"] = text
 	return w
 
@@ -181,20 +197,9 @@ func _advance(w: Dictionary, amount: float, announce := true) -> void:
 		Events.wish_completed.emit(w.id)
 		_replace_later(w.id)
 
-func _replace_later(id: String) -> void:
+func _replace_later(_id: String) -> void:
 	await get_tree().create_timer(2.5, true).timeout
-	var list := active()
-	for i in list.size():
-		if list[i].id == id:
-			var others := list.duplicate()
-			others.remove_at(i)
-			var nw := _make_wish(others)
-			if not nw.is_empty():
-				list[i] = nw
-			else:
-				list.remove_at(i)
-			break
-	_fill()
+	_fill()   # swaps every finished wish (this one included) for a fresh one
 	Events.wish_progress.emit("", 0, 0)
 
 func _commit() -> void:

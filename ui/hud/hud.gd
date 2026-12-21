@@ -83,12 +83,15 @@ func _ready() -> void:
 	_update_level(false)
 	get_viewport().size_changed.connect(_layout)
 	_layout.call_deferred()
-	_tutorial_show.call_deferred()
 	_start_music.call_deferred()
 	_refresh_badge.call_deferred()
-	if Game.first_run and Game.tutorial_step == 0:
-		get_tree().create_timer(0.8).timeout.connect(func() -> void:
-			big_moment("Welcome to Sunnyside!", "The town is a little sleepy. Let's wake it up, one odd job at a time.", "sun"))
+	if not Game.seen_howto:
+		# first run (and once for existing players after this update): explain the loop before anything else
+		get_tree().create_timer(0.7).timeout.connect(func() -> void:
+			var h := HowToPlay.open(get_tree())
+			h.closed.connect(func() -> void: _tutorial_show()))
+	else:
+		_tutorial_show.call_deferred()
 
 # =============================================================== build
 func _build_top() -> void:
@@ -382,6 +385,8 @@ func _connect() -> void:
 	Events.job_cancelled.connect(func(_j: Dictionary) -> void:
 		_job_active = false
 		_refresh_cancel()
+		if Game.tutorial_step == T_FINISH:
+			_tutorial_go(T_FIND)
 		toast("Job cancelled. No worries!", "retry"))
 	Events.objective_changed.connect(_on_objective)
 	Events.nav_target_changed.connect(func(t: Variant) -> void:
@@ -396,8 +401,8 @@ func _connect() -> void:
 	Events.menu_visibility_changed.connect(func(open: bool) -> void:
 		root.visible = not open and not _hidden
 		_refresh_badge()
-		if open and Game.tutorial_step == 3:
-			_tutorial_advance())
+		if open and Game.tutorial_step == T_TOWN:
+			_tutorial_go(T_RESTORE))
 	Events.hud_hint.connect(show_hint)
 	Events.wish_completed.connect(_on_wish)
 	Events.coin_burst.connect(func(p: Vector2, _a: int) -> void: _last_burst_pos = p)
@@ -514,6 +519,8 @@ func _on_district_unlocked(id: String) -> void:
 
 func _on_restored(id: String) -> void:
 	var r := Game.find_row("restorations", id)
+	if Game.tutorial_step == T_RESTORE or Game.tutorial_step == T_TOWN:
+		_tutorial_go(T_WRAP, 4.5)
 	await get_tree().create_timer(1.6).timeout
 	big_moment("%s restored!" % r.get("name", "Project"), "The town is coming back to life.", r.get("icon", "sparkle"), "restore")
 
@@ -583,6 +590,8 @@ func _on_offer(job: Variant) -> void:
 			rh.add_child(gh)
 		_offer.visible = true
 		_interact_btn.visible = false
+		if Game.tutorial_step == T_FIND:
+			_tutorial_go(T_ACCEPT, 0.0)
 		if first:
 			UIKit.play("open")
 			_place_offer(true)
@@ -590,6 +599,8 @@ func _on_offer(job: Variant) -> void:
 			_place_offer(false)
 	else:
 		_offer_job = null
+		if Game.tutorial_step == T_ACCEPT and not _job_active:
+			_tutorial_go(T_FIND, 0.0)
 		if _offer.visible:
 			var t := create_tween()
 			t.tween_property(_offer, "position:y", root.get_viewport_rect().size.y + 20, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -607,8 +618,8 @@ func _on_job_started(job: Dictionary) -> void:
 	_job_active = true
 	_on_offer(null)
 	_refresh_cancel()
-	if Game.tutorial_step == 2:
-		_tutorial_advance()
+	if Game.tutorial_step == T_FIND or Game.tutorial_step == T_ACCEPT:
+		_tutorial_go(T_FINISH)
 	if _objective.visible == false and job.get("title", "") != "":
 		_on_objective(job.title, _job_icon(job))
 
@@ -617,9 +628,12 @@ func _on_job_completed(job: Dictionary, reward: Dictionary) -> void:
 	_refresh_cancel()
 	var stars := int(reward.get("stars", 0))
 	_show_job_done(int(reward.get("coins", _job_coins(job))), int(reward.get("xp", _job_xp(job))), stars, str(reward.get("medal", "")), int(reward.get("bonus_coins", 0)))
-	if Game.tutorial_step == 2 or Game.tutorial_step == 3:
-		Game.tutorial_step = 3
-		_tutorial_show()
+	if Game.tutorial_step >= T_FIND and Game.tutorial_step <= T_FINISH:
+		# afford a project yet? then go spend it; otherwise one more job
+		if _cheapest_project_cost() <= Game.coins + int(reward.get("coins", 0)):
+			_tutorial_go(T_TOWN, 2.6)
+		else:
+			_tutorial_go(T_FIND, 2.6)
 
 func _show_job_done(coins: int, xp: int, stars: int, medal := "", bonus := 0) -> void:
 	UIKit.play("confirm")
@@ -885,42 +899,126 @@ func _hide_hint() -> void:
 			_hint.visible = false
 			_hint.modulate.a = 1.0)
 
-const TUTORIAL := [
-	["Touch and hold anywhere to drive", "touch-hold"],
-	["Drag left or right to steer", "swipe"],
-	["Drive into a glowing pin to find a job", "location"],
-	["Spend coins to restore the town. Tap Town!", "home"],
-]
+## Guided first session (after the "How Sunnyside works" storybook). One hint at a time, each advanced by
+## actually doing the thing: drive, steer, find a pin (the nav arrow points at the nearest one), accept,
+## finish the job, open Town, restore a project, then a pointer to the next goal.
+const T_DRIVE := 0
+const T_STEER := 1
+const T_FIND := 2
+const T_ACCEPT := 3
+const T_FINISH := 4
+const T_TOWN := 5
+const T_RESTORE := 6
+const T_WRAP := 7
+const TUTORIAL := {
+	T_DRIVE: ["Touch and hold anywhere to drive", "touch-hold"],
+	T_STEER: ["Slide your thumb left or right to steer", "swipe"],
+	T_FIND: ["Follow the arrow to a glowing job pin", "location"],
+	T_ACCEPT: ["Tap Accept to take the job", "check"],
+	T_FINISH: ["Follow the arrow to finish the job", "location"],
+	T_TOWN: ["Great! Tap Town to spend your coins", "home"],
+	T_RESTORE: ["", "home"],     # shown inside the Town menu (tab_town.gd)
+	T_WRAP: ["", "star"],        # text built in _tutorial_show
+}
+var _tut_nav_t := 0.0
 
 func _tutorial_show() -> void:
 	var s := Game.tutorial_step
-	if s < 0 or s >= TUTORIAL.size():
+	if not TUTORIAL.has(s):
 		return
-	show_hint(TUTORIAL[s][0], TUTORIAL[s][1], 9999.0 if s < 3 else 9.0)
-	if s == 3:
-		UIKit.punch(_menu_btn, 0.25)
+	var text: String = TUTORIAL[s][0]
+	if s == T_WRAP:
+		var h := Game.find_row("districts", "harbor")
+		text = "Jobs and projects fill your Town Level. Level %d opens %s!" % [int(h.get("unlock_level", 3)), h.get("name", "Seaside Harbor")]
+	if text == "":
+		_hide_hint()
+		return
+	show_hint(text, TUTORIAL[s][1], 9.0 if s == T_WRAP else 9999.0)
+	if s == T_TOWN:
+		UIKit.punch(_menu_btn, 0.3)
+		_menu_btn.add_child(_tut_pulse())
 
-func _tutorial_advance() -> void:
-	Game.tutorial_step += 1
+## Jump to a step (after `delay` seconds) and show its hint.
+func _tutorial_go(step: int, delay := 0.8) -> void:
+	if Game.tutorial_step == step:
+		return
+	Game.tutorial_step = step
 	Game.mark_dirty()
 	_hide_hint()
-	if Game.tutorial_step >= TUTORIAL.size():
-		Game.tutorial_step = 99
-		Game.first_run = false
-		return
-	if Game.tutorial_step == 3:
-		return  # shown after the first job completes
-	get_tree().create_timer(0.8).timeout.connect(_tutorial_show)
+	if delay <= 0.0:
+		_tutorial_show()
+	else:
+		get_tree().create_timer(delay).timeout.connect(func() -> void:
+			if Game.tutorial_step == step:
+				_tutorial_show())
+
+func _tutorial_done() -> void:
+	Game.tutorial_step = 99
+	Game.first_run = false
+	Game.mark_dirty()
+	_hide_hint()
+
+func _tutorial_advance() -> void:
+	_tutorial_go(Game.tutorial_step + 1)
+
+func _cheapest_project_cost() -> int:
+	var best := 1 << 30
+	for r in Game.table("restorations"):
+		if not Game.is_restored(r.id) and Game.is_district_unlocked(r.get("district", "square")):
+			best = mini(best, int(r.get("cost", 0)))
+	return best
+
+## Soft ring that pulses around the Town button while the tutorial points at it.
+func _tut_pulse() -> Control:
+	var ring := Panel.new()
+	ring.name = "TutPulse"
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.border_color = Color(1, 1, 1, 0.95)
+	sb.set_border_width_all(6)
+	sb.set_corner_radius_all(int(BOTTOM_BTN))
+	sb.anti_aliasing = true
+	ring.add_theme_stylebox_override("panel", sb)
+	ring.size = Vector2(BOTTOM_BTN, BOTTOM_BTN)
+	ring.pivot_offset = ring.size / 2
+	var t := ring.create_tween().set_loops()
+	t.tween_property(ring, "scale", Vector2(1.35, 1.35), 0.7).from(Vector2.ONE)
+	t.parallel().tween_property(ring, "modulate:a", 0.0, 0.7).from(1.0)
+	return ring
+
+func _tutorial_tick(delta: float) -> void:
+	var s := Game.tutorial_step
+	if s != T_TOWN and is_instance_valid(_menu_btn):
+		var p := _menu_btn.get_node_or_null("TutPulse")
+		if p:
+			p.queue_free()
+	# while looking for a first job, the nav arrow points at the nearest pin
+	if (s == T_FIND or s == T_ACCEPT) and not _job_active:
+		_tut_nav_t -= delta
+		if _tut_nav_t <= 0.0:
+			_tut_nav_t = 0.5
+			var jm := get_tree().get_first_node_in_group("job_manager")
+			if jm and _player and is_instance_valid(_player):
+				var best: Variant = null
+				var bd := INF
+				for o in jm.offers:
+					var d: float = GP.flat_dist(o.pos, _player.global_position)
+					if d < bd:
+						bd = d
+						best = o.pos
+				_nav.target = best
+				_minimap.nav_target = best
 
 func _on_speed(kmh: float) -> void:
-	if Game.tutorial_step == 0 and absf(kmh) > 8.0:
-		_tutorial_advance()
+	if Game.tutorial_step == T_DRIVE and absf(kmh) > 8.0:
+		_tutorial_go(T_STEER)
 
 func _on_distance(m: float) -> void:
-	if Game.tutorial_step == 1:
+	if Game.tutorial_step == T_STEER:
 		_tut_dist += m
-		if _tut_dist > 70.0:
-			_tutorial_advance()
+		if _tut_dist > 60.0:
+			_tutorial_go(T_FIND)
 
 # ---------------------------------------------------------------- districts & music
 func _process(delta: float) -> void:
@@ -936,8 +1034,9 @@ func _process(delta: float) -> void:
 		_hint_timer -= delta
 		if _hint_timer <= 0.0:
 			_hide_hint()
-			if Game.tutorial_step == 3:
-				_tutorial_advance()
+			if Game.tutorial_step == T_WRAP:
+				_tutorial_done()
+	_tutorial_tick(delta)
 	_district_timer -= delta
 	if _district_timer <= 0.0:
 		_district_timer = 1.0

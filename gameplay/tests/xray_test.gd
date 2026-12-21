@@ -1,6 +1,7 @@
 extends "res://game/main.gd"
 ## Park the car behind a wall to check the X-ray silhouette.
 func _ready() -> void:
+	Game.seen_howto = true   # keep the How-to-play storybook from pausing tests
 	super._ready()
 	traffic.enabled = false
 	player.place_at(Transform3D(Basis.IDENTITY, Vector3(0, 0.2, -30)))

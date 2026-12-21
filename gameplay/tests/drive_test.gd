@@ -2,6 +2,7 @@ extends "res://game/main.gd"
 ## Scripted drive: accelerate, steer, hit a wall, shoot screenshots via shot.sh.
 var t := 0.0
 func _ready() -> void:
+	Game.seen_howto = true   # keep the How-to-play storybook from pausing tests
 	super._ready()
 	player.autopilot = _ap
 func _ap(delta: float) -> Dictionary:

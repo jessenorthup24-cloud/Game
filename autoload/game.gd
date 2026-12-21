@@ -40,6 +40,7 @@ var wishes: Dictionary = {}           # wish_id -> progress (Agent C defines)
 var stats: Dictionary = {"jobs": 0, "distance_m": 0.0, "play_seconds": 0.0, "honks": 0}
 var settings: Dictionary = {"music": 0.7, "sfx": 0.9, "haptics": true, "quality": "high", "steer_sensitivity": 1.0}
 var first_run: bool = true
+var seen_howto: bool = false          # "How Sunnyside works" storybook shown (ui/components/how_to_play.gd)
 
 var data: Dictionary = {}             # loaded json tables keyed by file stem
 var tutorial_step: int = 0            # first-run hint progress (HUD)
@@ -340,7 +341,7 @@ func save_game() -> void:
 		"current_vehicle": current_vehicle, "unlocked_vehicles": unlocked_vehicles,
 		"restorations": restorations, "collectibles": collectibles, "viewpoints": viewpoints,
 		"photos": photos, "wishes": wishes, "stats": stats, "settings": settings,
-		"first_run": first_run, "tutorial_step": tutorial_step,
+		"first_run": first_run, "tutorial_step": tutorial_step, "seen_howto": seen_howto,
 	}
 	var f := FileAccess.open(SAVE_PATH + ".tmp", FileAccess.WRITE)
 	if f == null:
@@ -364,6 +365,7 @@ func load_game() -> void:
 	stats.merge(d.get("stats", {}), true); settings.merge(d.get("settings", {}), true)
 	first_run = d.get("first_run", false)
 	tutorial_step = int(d.get("tutorial_step", 99 if not first_run else 0))
+	seen_howto = bool(d.get("seen_howto", false))
 	level = clampi(level, 1, max_level())
 
 func reset_save() -> void:
@@ -373,7 +375,7 @@ func reset_save() -> void:
 	restorations = []; collectibles = []; viewpoints = []; photos = []; wishes = {}
 	stats = {"jobs": 0, "distance_m": 0.0, "play_seconds": 0.0, "honks": 0}
 	settings = keep_settings
-	first_run = true; tutorial_step = 0
+	first_run = true; tutorial_step = 0; seen_howto = false
 	_ensure_starter()
 	if wishes_mgr and wishes_mgr.has_method("reset"):
 		wishes_mgr.reset()

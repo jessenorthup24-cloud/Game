@@ -29,7 +29,8 @@ func _collect_spots() -> void:
 				_spots.append(s)
 
 func target_count() -> int:
-	return clampi(8 + Game.restorations.size(), 8, 22)
+	var n := clampi(8 + Game.restorations.size(), 8, 22)
+	return n / 2 if Game.settings.get("quality", "high") == "low" else n   # battery saver: half the crowd
 
 func _process(delta: float) -> void:
 	if player == null:
@@ -68,7 +69,8 @@ func _process(delta: float) -> void:
 		var step: Vector3 = to.normalized() * float(b.speed) * delta
 		n.global_position += step
 		n.rotation.y = GP.damp_angle(n.rotation.y, atan2(-to.x, -to.z), 8.0, delta)
-		n.rotation.z = sin(now * 9.0 + b.phase) * 0.09    # waddle
+		if not (n is Citizen):
+			n.rotation.z = sin(now * 9.0 + b.phase) * 0.09    # bean waddle (citizens have a real walk cycle)
 
 func _manage() -> void:
 	var pp := player.global_position
@@ -91,7 +93,7 @@ func _manage() -> void:
 		var off := Vector3(_rng.randf_range(-2, 2), 0, _rng.randf_range(-2, 2))
 		var a: Vector3 = s.pos + off - along * _rng.randf_range(2.0, 6.0)
 		var bpt: Vector3 = s.pos + off + along * _rng.randf_range(2.0, 6.0)
-		var n := Markers.bean()
+		var n := Markers.bean(-1, 1.0, str(s.get("district", GP.district_at(s.pos))))
 		add_child(n)
 		n.global_position = a
 		var bean := {"node": n, "a": a, "b": bpt, "dir": 1, "speed": _rng.randf_range(0.9, 1.5), "wait": _rng.randf_range(0.0, 2.0), "hop_cd": 0.0, "phase": _rng.randf() * TAU}
@@ -118,6 +120,8 @@ func _on_honk(pos: Vector3) -> void:
 		b.wait = 1.2
 		var to := pos - n.global_position
 		n.rotation.y = atan2(-to.x, -to.z)
+		if n.has_method("cheer"):
+			n.cheer()
 		var y := n.position.y
 		var tw := n.create_tween()
 		tw.tween_interval(0.1 * waved)

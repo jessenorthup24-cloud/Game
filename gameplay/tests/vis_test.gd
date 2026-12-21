@@ -3,6 +3,7 @@ extends "res://gameplay/tests/job_test.gd"
 func _ready() -> void:
 	var only := OS.get_environment("JOB")
 	set("ORDER_OVERRIDE", only)
+	Game.seen_howto = true   # keep the How-to-play storybook from pausing tests
 	super._ready()
 
 func _next() -> void:

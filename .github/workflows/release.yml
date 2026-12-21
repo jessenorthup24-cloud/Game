@@ -10,6 +10,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -72,6 +76,13 @@ jobs:
           sed -i "s/config\/version=\"[^\"]*\"/config\/version=\"$v\"/" project.godot
           sed -i "s/version\/name=\"[^\"]*\"/version\/name=\"$v\"/; s/version\/code=[0-9]*/version\/code=$((1000 + ${{ github.run_number }}))/" export_presets.cfg
 
+      - name: Job loop test (every job type, autopilot)
+        if: steps.secrets.outputs.ok == 'true'
+        run: |
+          ./godot --headless --import --path . || true
+          timeout 900 ./godot --headless --path . --fixed-fps 60 res://gameplay/tests/JobTest.tscn 2>&1 | tee job_test.log | grep -E '^\[test\]|^\[job\] COMPLETED' || true
+          grep -q '^\[test\] ALL JOBS OK' job_test.log
+
       - name: Import & export
         if: steps.secrets.outputs.ok == 'true'
         env:
@@ -88,6 +99,9 @@ jobs:
         if: steps.secrets.outputs.ok == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.name }}
+          # passed as data, never pasted into the script: quotes, backticks or $( in a commit message are safe
+          NOTES: ${{ github.event.head_commit.message }}
         run: |
-          gh release create "v${{ steps.ver.outputs.name }}" build/Sunnyside.apk \
-            --title "Sunnyside v${{ steps.ver.outputs.name }}" --notes "${{ github.event.head_commit.message }}"
+          printf '%s\n' "${NOTES:-Manual build}" > notes.md
+          gh release create "v$VERSION" build/Sunnyside.apk --title "Sunnyside v$VERSION" --notes-file notes.md

@@ -119,9 +119,9 @@ wishes = [
  {"type": "jobs", "text": "Finish {n} jobs anywhere", "goal": [3, 6], "reward": 100, "icon": "check"},
  {"type": "honk", "text": "Honk hello {n} times", "goal": [5, 12], "reward": 50, "icon": "megaphone"},
  {"type": "distance", "text": "Take a {n} km drive", "goal": [1, 3], "reward": 80, "icon": "route"},
- {"type": "stars", "text": "Earn {n} gold star jobs", "goal": [1, 3], "reward": 120, "icon": "star"},
- {"type": "sticker", "text": "Find {n} hidden stickers", "goal": [1, 2], "reward": 120, "icon": "collection-book"},
- {"type": "restore", "text": "Restore {n} town project", "goal": [1, 1], "reward": 100, "icon": "home"},
+ {"type": "stars", "text": "Earn {n} gold star job{s}", "goal": [1, 3], "reward": 120, "icon": "star"},
+ {"type": "sticker", "text": "Find {n} hidden sticker{s}", "goal": [1, 2], "reward": 120, "icon": "collection-book"},
+ {"type": "restore", "text": "Restore {n} town project{s}", "goal": [1, 1], "reward": 100, "icon": "home"},
  {"type": "drive_vehicle", "text": "Drive {n} km in your {vehicle}", "goal": [1, 2], "reward": 90, "icon": "car"},
  {"type": "viewpoint", "text": "Snap a postcard at a scenic viewpoint", "goal": [1, 1], "reward": 120, "icon": "camera"},
 ]

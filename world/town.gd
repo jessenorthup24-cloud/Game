@@ -852,8 +852,8 @@ func _apply_game_state() -> void:
 	var game := get_node_or_null("/root/Game")
 	for id in L.DISTRICT_ORDER:
 		var u := true
-		if id != "square" and game and game.has_method("is_district_unlocked"):
-			u = game.is_district_unlocked(id)
+		if id != "square" and game and game.has_method("is_district_unlocked") and not GP.debug_all_districts:
+			u = game.is_district_unlocked(id)   # tests that open every district also lift the roadblocks
 		set_district_unlocked(id, u, false)
 	for id in L.SITES:
 		var r := false

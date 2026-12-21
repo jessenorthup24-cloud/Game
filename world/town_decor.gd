@@ -381,10 +381,10 @@ func _site(s: Dictionary) -> void:
 			for i in 3:
 				place(after, "Vung10_Item_09%d" % (i + 1), Vector3(-10 + i * 3.2, 0, -9), 0.0, 1.2, "box")
 		"works_sawmill":
-			place(after, "Vung07_Item_029", Vector3(0, 0, 3), 0.0, 1.0, "box")
-			for i in 3:
-				place(after, "Vung16_Item_087", Vector3(-5 + i * 2.5, 0, -8), 0.0, 1.6, "")
-			place(after, "Vung16_Item_086", Vector3(5, 0, -8), 0.0, 1.5, "")
+			place(after, "Vung07_Item_029", Vector3(0, 0, 3), 0.0, 0.8, "box")   # 0.8: full size poked into the road
+			for i in 3:   # log piles beside the mill, not on the Wd-We road in front of it
+				place(after, "Vung16_Item_087", Vector3(7.5, 0, -4 + i * 2.5), 0.0, 1.6, "")
+			place(after, "Vung16_Item_086", Vector3(-7.5, 0, -3), 0.0, 1.5, "")
 		"works_garage":
 			place(after, "Vung07_Item_137", Vector3.ZERO, 0.0, 0.9, "box")
 		"works_bridge":
@@ -406,7 +406,7 @@ func _site(s: Dictionary) -> void:
 			_runway_lights(after, fp)
 		"air_museum":
 			place(after, "Vung06_Item_038", Vector3(0, 0, 3), 0.0, 1.1, "box")
-			_vehicle(after, "aircraft_032", Vector3(-12, 0, -10), 0.6, 1.0, true)
+			_vehicle(after, "aircraft_032", Vector3(-12, 0, -6), 0.6, 1.0, true)
 			_vehicle(after, "military_006", Vector3(10, 0, -10), -0.5, 1.0, true)
 		"air_diner":
 			place(after, "Vung07_Item_168", Vector3.ZERO, 0.0, 1.0, "box")
@@ -423,6 +423,16 @@ func _before_state(before: Node3D, fp: Vector2, id: String) -> void:
 		for i in 6:
 			place(before, "Vung04_Item_041", Vector3(-3.0 + (i % 2) * 6.0, -1.6, -12 + i * 4.5), 0.0, 1.0, "")
 		return
+	if id == "air_raceloop":
+		# gantry parts stacked on the shoulder and cones on the kerbs: the loop road stays drivable
+		for side in [-1.0, 1.0]:
+			place(before, "Vung17_Item_169", Vector3(side * 6.2, 0, -3.0), 0.0, 1.6, "")
+			place(before, "Vung17_Item_169", Vector3(side * 6.2, 0, 3.0), 0.0, 1.6, "")
+		var parts := MeshInstance3D.new(); var pb := BoxMesh.new(); pb.size = Vector3(1.2, 0.8, 9.0)
+		parts.mesh = pb; parts.material_override = mat(Color("#2d3142")); parts.position = Vector3(8.6, 0.4, 0)
+		before.add_child(parts)
+		_box_body(before, Vector3(1.2, 0.8, 9.0), Vector3(8.6, 0.4, 0))
+		return
 	if id == "air_lights":
 		for x in [-80.0, 0.0, 80.0]:
 			place(before, "Vung17_Item_169", Vector3(x, 0, -fp.y * 0.5), 0.0, 1.6, "")
@@ -435,22 +445,48 @@ func _before_state(before: Node3D, fp: Vector2, id: String) -> void:
 	dirt.position = Vector3(0, 0.035, 0)
 	dirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	before.add_child(dirt)
+	var sxf: Transform3D = (before.get_parent() as Node3D).transform
 	var n: int = clampi(int(fp.x * fp.y / 90.0), 1, 5)
 	for i in n:
 		var q := Vector3(rng.randf_range(-fp.x * 0.3, fp.x * 0.3), 0, rng.randf_range(-fp.y * 0.3, fp.y * 0.3))
-		place(before, pick(RUBBLE), q, rng.randf() * TAU, 1.0, "")
+		if _off_road(sxf, q, 1.0):
+			place(before, pick(RUBBLE), q, rng.randf() * TAU, 1.0, "")
 	for i in 3:
-		place(before, pick(GRASS), Vector3(rng.randf_range(-fp.x * 0.4, fp.x * 0.4), 0, rng.randf_range(-fp.y * 0.4, fp.y * 0.4)), rng.randf() * TAU, 1.5, "")
+		var q := Vector3(rng.randf_range(-fp.x * 0.4, fp.x * 0.4), 0, rng.randf_range(-fp.y * 0.4, fp.y * 0.4))
+		if _off_road(sxf, q, 0.5):
+			place(before, pick(GRASS), q, rng.randf() * TAU, 1.5, "")
 	var hx := fp.x * 0.5
 	var hz := fp.y * 0.5
 	for c in [Vector3(-hx, 0, -hz), Vector3(hx, 0, -hz), Vector3(-hx, 0, hz), Vector3(hx, 0, hz)]:
-		place(before, "Vung17_Item_169", c, 0.0, 1.6, "")
+		if _off_road(sxf, c, 0.4):
+			place(before, "Vung17_Item_169", c, 0.0, 1.6, "")
 	var x := -hx + 2.0
 	while x < hx - 1.5:
-		place(before, "Vung16_Item_035", Vector3(x, 0, -hz), 0.0, 1.0, "")
+		if _off_road(sxf, Vector3(x, 0, -hz), 0.6):
+			place(before, "Vung16_Item_035", Vector3(x, 0, -hz), 0.0, 1.0, "")
 		x += 3.2
-	place(before, "Vung17_Item_087", Vector3(hx * 0.6, 0, -hz - 0.8), 0.0, 1.5, "")
-	_box_body(before, Vector3(fp.x * 0.7, 1.2, fp.y * 0.7), Vector3(0, 0.6, 0))
+	if _off_road(sxf, Vector3(hx * 0.6, 0, -hz - 0.8), 0.6):
+		place(before, "Vung17_Item_087", Vector3(hx * 0.6, 0, -hz - 0.8), 0.0, 1.5, "")
+	# the lot's collider shrinks until it is clear of every road (a lot next to a road must never block it)
+	var k := 0.7
+	while k > 0.15 and not _box_off_road(sxf, Vector2(fp.x * k, fp.y * k), 0.8):
+		k *= 0.85
+	if k > 0.15:
+		_box_body(before, Vector3(fp.x * k, 1.2, fp.y * k), Vector3(0, 0.6, 0))
+
+func _off_road(sxf: Transform3D, local: Vector3, margin: float) -> bool:
+	var w := sxf * local
+	return town.roads.distance_to_road(Vector2(w.x, w.z)) > margin
+
+func _box_off_road(sxf: Transform3D, size: Vector2, margin: float) -> bool:
+	for i in 9:
+		for j in 9:
+			if i != 0 and i != 8 and j != 0 and j != 8 and (i + j) % 2 == 1:
+				continue
+			var q := Vector3((i / 8.0 - 0.5) * size.x, 0, (j / 8.0 - 0.5) * size.y)
+			if not _off_road(sxf, q, margin):
+				return false
+	return true
 
 func _paving_disc(parent: Node3D, r: float) -> void:
 	var mi := MeshInstance3D.new()
@@ -819,7 +855,7 @@ void fragment(){ float r = 0.5 + 0.5 * sin(wp.x * 3.14159 / 1.25); ALBEDO = mix(
 			batch(fence, Vector3(p.x, 0, t + 1.1), PI / 2, 1.0, true, 90)
 			batch(fence, Vector3(e.x, 0, t + 1.1), PI / 2, 1.0, true, 90)
 			t += 2.2
-	var pad := Rect2(-240, -55, 30, 26)
+	var pad := Rect2(-252, -74, 20, 24)   # west of the Ff crossroads (the old pen fenced both country roads)
 	var animals := ["Vung23_Item_010", "Vung23_Item_008", "Vung23_Item_009", "Vung23_Item_022", "Vung23_Item_001"]
 	for i in 14:
 		var q := Vector3(rng.randf_range(pad.position.x + 2, pad.end.x - 2), 0, rng.randf_range(pad.position.y + 2, pad.end.y - 2))
@@ -907,7 +943,7 @@ func _airfield_displays() -> void:
 	_vehicle(node, "aircraft_021", Vector3(5, 0, -152), PI * 0.5, 1.0, true)
 	_vehicle(node, "aircraft_017", Vector3(110, 0, -152), PI * 0.5, 1.0, true)
 	_vehicle(node, "aircraft_025", Vector3(185, 0, -150), 0.3, 1.0, true)
-	_vehicle(node, "aircraft_002", Vector3(10, 0, -224), PI * 0.5, 0.8, true)
+	_vehicle(node, "aircraft_002", Vector3(10, 0, -223), PI * 0.5, 0.5, true)   # 0.8 wingspan covered the loop road
 	_vehicle(node, "aircraft_011", Vector3(150, 0, -224), -PI * 0.5, 1.0, true)
 	_vehicle(node, "aircraft_029", Vector3(-55, 0, -222), PI * 0.5, 1.0, true)
 	place(node, "Vung06_Item_389", Vector3(-62, 0, -184), 0.0, 0.6, "", 200)

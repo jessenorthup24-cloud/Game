@@ -175,8 +175,14 @@ static func pin(icon_name: String, col := COL_CORAL, caption := "") -> Node3D:
 	root.set_script(load("res://gameplay/jobs/bobber.gd"))
 	return root
 
-## Bean person: capsule body + head with two dot eyes. Cute, no character models needed.
-static func bean(seed_: int = -1, scale_ := 1.0) -> Node3D:
+## A townsperson: an animated Quaternius character (Citizen) when the pack is present, else the old bean.
+static func bean(seed_: int = -1, scale_ := 1.0, district := "") -> Node3D:
+	if ResourceLoader.exists(Citizen.DIR + "casual_male.glb"):
+		return Citizen.make(seed_, scale_, district)
+	return bean_placeholder(seed_, scale_)
+
+## Bean person: capsule body + head with two dot eyes (fallback if the character pack is missing).
+static func bean_placeholder(seed_: int = -1, scale_ := 1.0) -> Node3D:
 	var rng := RandomNumberGenerator.new()
 	if seed_ >= 0:
 		rng.seed = seed_

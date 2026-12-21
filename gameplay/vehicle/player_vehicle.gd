@@ -437,7 +437,11 @@ func _check_stuck(delta: float, trying: bool) -> void:
 	elif _stuck_t > 7.0:
 		_stuck_t = 0.0
 		Events.toast.emit("Oops! Back on the road.", "car")
+		var was_reversing := reversing
 		respawn()
+		if not was_reversing:
+			rotate_y(PI)    # we were pushing into something (e.g. a district roadblock): face away from it
+			reset_physics_interpolation()
 
 func honk() -> void:
 	GP.sfx(VehicleDB.horn(vehicle_id), global_position, 0.0)

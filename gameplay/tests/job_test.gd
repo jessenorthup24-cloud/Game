@@ -9,6 +9,9 @@ var _results := {}
 var _route := PackedVector3Array()
 var _route_t := 0.0
 var _done := false
+var _stuck_t := 0.0
+var _recover_t := 0.0
+var _recover_steer := 1.0
 
 var _save_backup = null
 
@@ -16,6 +19,8 @@ func _ready() -> void:
 	# never pollute the shared user save with test rewards
 	if FileAccess.file_exists(Game.SAVE_PATH):
 		_save_backup = FileAccess.get_file_as_string(Game.SAVE_PATH)
+	Game.seen_howto = true          # the storybook would pause the tree
+	Game.tutorial_step = 99
 	GP.debug_all_districts = OS.get_environment("ALLD") != "0"
 	if OS.get_environment("TMPVEH") == "1" and not FileAccess.file_exists(VehicleDB.CATALOG):
 		VehicleDB.catalog_path = "res://gameplay/tests/_tmpveh/catalog.json"
@@ -34,6 +39,11 @@ func _next() -> void:
 	_i += 1
 	if _i >= ORDER.size():
 		print("[test] RESULTS ", _results)
+		var bad := []
+		for k in _results:
+			if not str(_results[k]).begins_with("OK"):
+				bad.append(k)
+		print("[test] ALL JOBS OK" if bad.is_empty() else "[test] FAILED " + str(bad))
 		print("[test] nodes=", get_tree().get_node_count(), " traffic=", traffic.cars.size(), " offers=", jobs.offers.size())
 		_done = true
 		get_tree().quit()
@@ -69,6 +79,19 @@ func _ap(delta: float) -> Dictionary:
 		_next.call_deferred()
 		return {}
 	var tgt: Vector3 = jobs.active.target
+	# like a player: if the nose is against something (a parked car, a kerb post), back up on a turn and retry
+	if _recover_t > 0.0:
+		_recover_t -= delta
+		return {"throttle": 0.0, "steer": _recover_steer, "reverse": true}
+	if player.kmh < 3.0 and player.throttle > 0.5:
+		_stuck_t += delta
+		if _stuck_t > 1.5:
+			_stuck_t = 0.0
+			_recover_t = 1.3
+			_recover_steer = -1.0 if randf() < 0.5 else 1.0
+			_route_t = 0.0
+	else:
+		_stuck_t = 0.0
 	_route_t -= delta
 	if _route_t <= 0.0:
 		_route_t = 1.0

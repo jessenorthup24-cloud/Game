@@ -103,9 +103,9 @@ const SITES := {
 	"farms_pond":        ["farms", Vector2(-140, -95), 0.0, "Duck Pond", Vector2(26, 22)],
 	"farms_greenhouse":  ["farms", Vector2(-235, 75), PI, "Greenhouses", Vector2(22, 16)],
 	"works_warehouse":   ["works", Vector2(205, -58), 0.0, "Warehouse", Vector2(30, 20)],
-	"works_sawmill":     ["works", Vector2(240, 18), PI / 2, "Sawmill", Vector2(18, 24)],
+	"works_sawmill":     ["works", Vector2(241, 18), PI / 2, "Sawmill", Vector2(18, 24)],
 	"works_garage":      ["works", Vector2(140, 62), -PI / 2, "Repair Garage", Vector2(18, 16)],
-	"works_bridge":      ["works", Vector2(201, 107), 0.0, "Gantry Crane", Vector2(20, 14)],
+	"works_bridge":      ["works", Vector2(201, 90), 0.0, "Gantry Crane", Vector2(20, 14)],   # was (201,107): sat on the Wf-Wg road
 	"works_depot":       ["works", Vector2(150, 172), PI, "Truck Depot", Vector2(30, 18)],
 	"works_solar":       ["works", Vector2(238, 155), 0.0, "Solar Farm", Vector2(26, 40)],
 	"air_hangar":        ["airfield", Vector2(68, -150), 0.0, "Big Hangar", Vector2(28, 22)],
@@ -113,7 +113,7 @@ const SITES := {
 	"air_lights":        ["airfield", Vector2(75, -203), 0.0, "Runway Lights", Vector2(200, 24)],
 	"air_museum":        ["airfield", Vector2(150, -150), 0.0, "Air Museum", Vector2(30, 22)],
 	"air_diner":         ["airfield", Vector2(-80, -110), PI, "Runway Diner", Vector2(16, 12)],
-	"air_raceloop":      ["airfield", Vector2(232, -203), PI / 2, "Race Loop Gantry", Vector2(16, 10)],
+	"air_raceloop":      ["airfield", Vector2(232, -203), 0.0, "Race Loop Gantry", Vector2(16, 10)],   # yaw 0: gantry spans the loop road
 }
 
 # Special buildings: kind -> list of [pos, yaw (facing the road), district]

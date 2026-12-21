@@ -67,6 +67,7 @@ var _icons := {}    # tests/debug: override vehicle roles
 
 func setup(p: PlayerVehicle, _unused = null) -> void:
 	player = p
+	add_to_group("job_manager")   # HUD tutorial points the nav arrow at the nearest offer
 	_rng.randomize()
 	_guide = RouteGuide.new()
 	_guide.player = p
@@ -87,7 +88,6 @@ func setup(p: PlayerVehicle, _unused = null) -> void:
 	p.bumped.connect(_on_bumped)
 	Events.request_accept_job.connect(accept)
 	Events.request_cancel_job.connect(cancel)
-	Events.vehicle_selected.connect(func(_id): _on_vehicle_changed())
 	Events.district_unlocked.connect(func(_id): _refresh_t = 0.5)
 	p.vehicle_changed.connect(func(_id): _on_vehicle_changed())
 	_refresh_t = 0.3
@@ -116,6 +116,10 @@ func allowed_types() -> Array:
 func _on_vehicle_changed() -> void:
 	# Offers that the new vehicle cannot do fade away; fresh ones appear.
 	var allowed := allowed_types()
+	if not active.is_empty() and not allowed.has(active.type):
+		var title := str(active.get("title", "job"))
+		cancel()
+		Events.toast.emit("%s needs a different vehicle, so it went back on the board." % title, "car")
 	for o in offers.duplicate():
 		if not allowed.has(o.type):
 			_remove_offer(o.id)
