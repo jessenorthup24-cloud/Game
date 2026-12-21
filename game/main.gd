@@ -70,7 +70,7 @@ func _ready() -> void:
 	GP.sfx(VehicleDB.engine_type(vid) + "_start", player.global_position, -6.0)
 
 func _spawn_town() -> void:
-	if ResourceLoader.exists(TOWN_SCENE) and FileAccess.file_exists("res://world/READY"):
+	if ResourceLoader.exists(TOWN_SCENE):
 		town = load(TOWN_SCENE).instantiate()
 	else:
 		town = Node3D.new()

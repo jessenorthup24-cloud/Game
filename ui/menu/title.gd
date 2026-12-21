@@ -34,7 +34,7 @@ func _ready() -> void:
 	_check_update()
 
 func _town_ready() -> bool:
-	return ResourceLoader.exists(TOWN_SCENE) and FileAccess.file_exists("res://world/READY")
+	return ResourceLoader.exists(TOWN_SCENE)
 
 func _build_backdrop() -> void:
 	if _town_ready():

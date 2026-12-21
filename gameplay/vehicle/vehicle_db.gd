@@ -74,7 +74,7 @@ static func catalog() -> Dictionary:
 	return _catalog
 
 static func catalog_ready() -> bool:
-	return FileAccess.file_exists("res://assets/vehicles/READY") and not catalog().is_empty()
+	return not catalog().is_empty()
 
 ## vehicles.json row (game vehicle), may be empty.
 static func row(vehicle_id: String) -> Dictionary:

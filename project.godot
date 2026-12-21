@@ -7,7 +7,7 @@ config_version=5
 
 config/name="Sunnyside"
 config/description="A cozy town-revival driving game"
-config/version="1.0.0"
+config/version="1.0.1"
 run/main_scene="res://ui/boot/Boot.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.5", "Mobile")
