@@ -77,6 +77,61 @@ static func _rel_xform(n: Node3D, root: Node3D) -> Transform3D:
 		cur = cur.get_parent()
 	return xf
 
+## The direction a wheel's geometry is thinnest in (its axle), in the wheel node's own space:
+## the smallest principal axis of its vertices. ZERO if there's too little to go on.
+static var _axis_cache := {}
+static func _thin_axis(mis: Array, w: Node3D) -> Vector3:
+	var key := ""
+	for m in mis:
+		key += "%d:%s;" % [(m as MeshInstance3D).mesh.get_instance_id() if (m as MeshInstance3D).mesh else 0, _rel_xform(m, w) if m != w else ""]
+	if _axis_cache.has(key):
+		return _axis_cache[key]
+	var v := _thin_axis_calc(mis, w)
+	_axis_cache[key] = v
+	return v
+
+static func _thin_axis_calc(mis: Array, w: Node3D) -> Vector3:
+	var pts := PackedVector3Array()
+	for m in mis:
+		var mesh: Mesh = (m as MeshInstance3D).mesh
+		if mesh == null:
+			continue
+		var xf: Transform3D = _rel_xform(m, w) if m != w else Transform3D.IDENTITY
+		for si in mesh.get_surface_count():
+			var arr := mesh.surface_get_arrays(si)
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var step := maxi(1, vs.size() / 1500)
+			for i in range(0, vs.size(), step):
+				pts.append(xf * vs[i])
+	if pts.size() < 12:
+		return Vector3.ZERO
+	var mean := Vector3.ZERO
+	for q in pts:
+		mean += q
+	mean /= pts.size()
+	var cxx := 0.0; var cyy := 0.0; var czz := 0.0; var cxy := 0.0; var cxz := 0.0; var cyz := 0.0
+	for q in pts:
+		var d := q - mean
+		cxx += d.x * d.x; cyy += d.y * d.y; czz += d.z * d.z
+		cxy += d.x * d.y; cxz += d.x * d.z; cyz += d.y * d.z
+	var tr := cxx + cyy + czz
+	# power iteration on (tr·I - C): its biggest eigenvector is C's smallest
+	var m := Basis(Vector3(tr - cxx, -cxy, -cxz), Vector3(-cxy, tr - cyy, -cyz), Vector3(-cxz, -cyz, tr - czz))
+	var v := Vector3(1, 0.1, 0.1).normalized()
+	for i in 40:
+		v = (m * v).normalized()
+	# only trust it if the wheel really is a disc (clearly thinner along v than across)
+	var along := 0.0
+	var across := 0.0
+	for q in pts:
+		var d := q - mean
+		var t := d.dot(v)
+		along += t * t
+		across += (d - v * t).length_squared() * 0.5
+	if along > across * 0.7:
+		return Vector3.ZERO
+	return v
+
 func _find_wheels(root: Node3D) -> void:
 	var zs := []
 	var nodes: Array = []
@@ -119,7 +174,24 @@ func _find_wheels(root: Node3D) -> void:
 			pb = _rel_xform(w.get_parent() as Node3D, self).basis.orthonormalized()
 		var axle := (pb.inverse() * Vector3.RIGHT).normalized()
 		var up := (pb.inverse() * Vector3.UP).normalized()
-		wheels.append({"node": w, "base": w.transform, "front": front, "radius": maxf(r, 0.12), "hub": hub, "axle": axle, "up": up})
+		var base: Transform3D = w.transform
+		# Some models ship with the front wheels already turned (or tilted): the tyre's real axle isn't
+		# the car's axle, so spinning it about the car's axle made it wobble like a loose wheel.
+		# Find the tyre's own axle from its shape (the direction it's thinnest in) and turn the wheel
+		# straight before animating it.
+		if have:
+			var geo_axle := _thin_axis(mis, w)
+			if geo_axle != Vector3.ZERO:
+				var real := (base.basis * geo_axle).normalized()
+				if real.dot(axle) < 0.0:
+					real = -real
+				var ang := real.angle_to(axle)
+				if ang > deg_to_rad(1.5) and ang < deg_to_rad(40.0):
+					var fix := Basis(real.cross(axle).normalized(), ang)
+					var c := base * hub
+					base = Transform3D(fix, c - fix * c) * base
+					w.transform = base
+		wheels.append({"node": w, "base": base, "front": front, "radius": maxf(r, 0.12), "hub": hub, "axle": axle, "up": up})
 		zs.append(_rel_xform(w, self).origin.z)
 	if zs.size() >= 2:
 		wheel_base = absf(zs.max() - zs.min())

@@ -19,6 +19,8 @@ var carry_slow := 0.8            # walk speed multiplier while carrying (heavy t
 ## while using it (a Vector3, or null to face where we walk).
 var tool_id := ""
 var face_target: Variant = null
+var _ref_yaw := 0.0
+var _ref_locked := false
 var cam_zoom := 1.0              # the follow camera pulls back for wider activities (defending)
 var cam_lead := Vector3.ZERO     # look this way a bit (towards the zombies), m/s-ish like velocity
 var shove := Vector3.ZERO        # knockback (a zombie's swat), decays quickly
@@ -118,10 +120,17 @@ func _physics_process(delta: float) -> void:
 	elif input_enabled:
 		var s := stick_vector()
 		if s.length() > 0.0:
-			var cam := get_viewport().get_camera_3d()
-			var yaw := cam.global_rotation.y if cam else 0.0
-			dir = Basis(Vector3.UP, yaw) * Vector3(s.x, 0, -s.y)
+			# The camera swings round behind you as you walk (like it does in a car). Directions are
+			# read against where the camera was facing when you put your thumb down, so holding the
+			# stick still walks a straight line instead of curling round with the camera.
+			if not _ref_locked:
+				var cam := get_viewport().get_camera_3d()
+				_ref_yaw = cam.global_rotation.y if cam else 0.0
+				_ref_locked = true
+			dir = Basis(Vector3.UP, _ref_yaw) * Vector3(s.x, 0, -s.y)
 			amt = s.length()
+		else:
+			_ref_locked = false
 	var speed := 0.0
 	if amt > 0.02:
 		speed = lerpf(WALK * 0.5, WALK, clampf(amt / 0.6, 0.0, 1.0))

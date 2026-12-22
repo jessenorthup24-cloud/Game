@@ -123,11 +123,16 @@ func _update_transform(delta: float) -> void:
 				want = clampf(pv.model.size.z / 4.2, 0.46, 0.72)   # bikes + rider read better a bit closer
 			_veh_scale = GP.damp(_veh_scale, want, 2.0, delta)
 	elif target is PlayerWalker:
-		# on foot: close in, and keep the heading fixed so "drag up" always walks up the screen
+		# on foot: close in, and swing round behind the way you're walking, like the car camera
 		var w := target as PlayerWalker
-		vel = Vector3(w.velocity.x, 0, w.velocity.z) * 0.6 + w.cam_lead
+		var flat := Vector3(w.velocity.x, 0, w.velocity.z)
+		vel = flat * 0.6 + w.cam_lead
 		if delta > 0.0:
 			_veh_scale = GP.damp(_veh_scale, 0.36 * w.cam_zoom, 2.5, delta)
+			var ws := flat.length()
+			if ws > 1.2 and w.cam_zoom < 1.25:           # (not while defending: you strafe and aim then)
+				var k := clampf((ws - 1.2) / 3.0, 0.0, 1.0)
+				yaw = GP.damp_angle(yaw, atan2(-flat.x, -flat.z), 1.3 * k, delta)
 	# lazy yaw follow while moving forward (vehicles only: spd stays 0 on foot)
 	if delta > 0.0:
 		var move_k := clampf((spd - 1.5) / 7.0, 0.0, 1.0)
