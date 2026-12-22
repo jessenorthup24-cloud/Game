@@ -598,6 +598,7 @@ func _on_offer(job: Variant) -> void:
 			gh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			rh.add_child(gh)
 		_offer.visible = true
+		UIKit.make_shrinkable(_offer)
 		_interact_btn.visible = false
 		if Game.tutorial_step == T_FIND:
 			_tutorial_go(T_ACCEPT, 0.0)

@@ -97,8 +97,8 @@ func _ready() -> void:
 ## Two-wheelers get a rider: style + where the hips sit (model space, -Z forward, y up from the ground).
 const RIDERS := {
 	"bike_012": ["pedal", Vector3(0.0, 0.93, 0.26)],    # Red Bicycle
-	"bike_011": ["seat", Vector3(0.0, 0.74, 0.22)],     # Mint Scooter
-	"bike_009": ["seat", Vector3(0.0, 0.86, 0.12)],     # Delivery Moto
+	"bike_011": ["seat", Vector3(0.0, 0.74, 0.12)],     # Mint Scooter
+	"bike_009": ["seat", Vector3(0.0, 0.86, 0.04)],     # Delivery Moto
 	"bike_005": ["race", Vector3(0.0, 0.98, 0.38)],     # Neon Light Cycle
 }
 var rider: Citizen = null
@@ -489,7 +489,7 @@ func _update_visuals(delta: float) -> void:
 	if model.is_bike:
 		# lean INTO the turn by the angle that balances it: tan(lean) = a_lat / g  (+ roll = lean left)
 		# (scaled and capped at ~25 deg: from the high camera a full racing lean looks like a fall)
-		lean_target = clampf(atan(lat / 9.8) * 0.75, -0.44, 0.44)
+		lean_target = clampf(atan(lat / 9.8) * 0.6, -0.32, 0.32)
 		if absf(speed) < 0.3 and throttle < 0.1:
 			lean_target = 0.1          # parked: rests over to the left, on a foot / kickstand
 		elif rider and VehicleDB.stats(vehicle_id).top_speed < 40.0 and throttle > 0.5 and absf(speed) < 5.0:

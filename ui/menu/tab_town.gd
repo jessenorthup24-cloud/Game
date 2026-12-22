@@ -98,7 +98,7 @@ func _project(r: Dictionary) -> Control:
 	var restored := Game.is_restored(r.id)
 	var p := UIKit.panel("CardDone" if restored else "Card")
 	var h := UIKit.hbox(18)
-	var ic := UIKit.icon_rect(r.get("icon", "sparkle"), 100, "color")
+	var ic := UIKit.icon_rect(r.get("icon", "sparkle"), 88, "color")
 	if restored:
 		ic.modulate = Color(1, 1, 1, 0.9)
 	h.add_child(ic)
@@ -118,6 +118,7 @@ func _project(r: Dictionary) -> Control:
 		var b := UIKit.button("Restore  %s" % UIKit.fmt(cost), "GoldButton" if afford else "SoftButton", "coin", 96)
 		b.click_sound = "confirm" if afford else "error"
 		b.add_theme_font_size_override("font_size", 32)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL     # takes the row's spare width; trims if a device needs it to
 		b.pressed.connect(_on_restore.bind(r.id))
 		bh.add_child(b)
 		bh.add_child(UIKit.chip("star", "+%d XP" % int(r.get("xp", 0)), "Chip", 34))

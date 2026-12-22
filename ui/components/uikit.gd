@@ -154,6 +154,38 @@ static func punch(c: Control, amount := 0.18) -> void:
 	t.tween_property(c, "scale", Vector2.ONE * (1.0 + amount), 0.08).set_trans(Tween.TRANS_QUAD)
 	t.tween_property(c, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
+## Let a UI subtree shrink to whatever width it is given instead of forcing its parent wider:
+## single-line labels and button captions trim with "..." when (and only when) they run out of room.
+## Devices render text a few % wider than desktop, so layouts that fit with no slack here ran off screen.
+static func make_shrinkable(root: Node) -> void:
+	var stack: Array = [root]
+	while stack.size() > 0:
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if not (n is Control) or not _can_shrink(n as Control):
+			continue
+		if n is Label:
+			var l := n as Label
+			if l.autowrap_mode == TextServer.AUTOWRAP_OFF and not l.has_meta("no_trim"):
+				l.clip_text = true
+				l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		elif n is Button:
+			var b := n as Button
+			if b.text != "":
+				b.clip_text = true
+				b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		elif n is Range and (n as Control).custom_minimum_size.x > 120.0:
+			(n as Control).custom_minimum_size.x = 120.0
+
+## Only where a shrunk minimum can't squeeze it to "...": its container hands it the full width
+## (vertical stacks, panels, margins) or it already takes a row's leftover space (EXPAND).
+static func _can_shrink(c: Control) -> bool:
+	var p := c.get_parent()
+	if p is HBoxContainer or p is HFlowContainer or p is GridContainer:
+		return (c.size_flags_horizontal & Control.SIZE_EXPAND) != 0
+	return true
+
 ## Size a label to its text on one line, up to `max_w`; longer text wraps at `max_w`.
 ## (A wrapping label with no width inside a shrink-wrapped panel collapses to one letter per line.)
 static func fit_text(l: Label, max_w: float) -> void:

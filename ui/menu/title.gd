@@ -105,16 +105,16 @@ func _build_ui() -> void:
 	var vs := ui.get_viewport_rect().size
 	var ins := UIKit.safe_insets(get_viewport(), 24.0)
 	var logo := SunnyLogo.new()
-	logo.position = Vector2(0, ins.y + vs.y * 0.06)
-	logo.size = Vector2(vs.x, 440)
 	ui.add_child(logo)
 	logo.intro(0.1)
 	var col := UIKit.vbox(22)
 	col.alignment = BoxContainer.ALIGNMENT_END
-	col.position = Vector2(80, 0)
-	col.size = Vector2(vs.x - 160, vs.y - ins.w - 60)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(col)
+	_logo = logo
+	_col = col
+	_layout_title()
+	get_viewport().size_changed.connect(_layout_title)
 	var info := UIKit.panel("HudPill")
 	info.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var ih := UIKit.hbox(12)
@@ -155,6 +155,18 @@ func _build_ui() -> void:
 	bt.tween_interval(1.4)
 	bt.tween_property(_play, "scale", Vector2(1.04, 1.04), 0.5).set_trans(Tween.TRANS_SINE)
 	bt.tween_property(_play, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_SINE)
+
+var _logo: Control
+var _col: Control
+
+## Re-fit on every window change (Android resizes the window after start when the bars hide).
+func _layout_title() -> void:
+	var vs := ui.get_viewport_rect().size
+	var ins := UIKit.safe_insets(get_viewport(), 24.0)
+	_logo.position = Vector2(0, ins.y + vs.y * 0.06)
+	_logo.size = Vector2(vs.x, 440)
+	_col.position = Vector2(80, 0)
+	_col.size = Vector2(vs.x - 160, vs.y - ins.w - 60)
 
 func _on_play() -> void:
 	if _leaving:

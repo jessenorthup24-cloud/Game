@@ -46,6 +46,7 @@ func _ready() -> void:
 	_root.add_child(dim)
 	_build_card()
 	_show(0)
+	UIKit.make_shrinkable(_card)
 	UIKit.play("open")
 
 func _build_pages() -> Array:
@@ -177,8 +178,8 @@ func _loop_diagram() -> Control:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	for k in steps.size():
 		var cell := UIKit.vbox(4)
-		cell.custom_minimum_size.x = 128
-		var ic := UIKit.icon_rect(steps[k][0], 92, "color")
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var ic := UIKit.icon_rect(steps[k][0], 80, "color")
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		cell.add_child(ic)
 		var l := UIKit.label(steps[k][1], "Caption", HORIZONTAL_ALIGNMENT_CENTER)

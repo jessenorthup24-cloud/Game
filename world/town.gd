@@ -104,7 +104,7 @@ func set_district_unlocked(id: String, is_unlocked: bool, animate := false) -> v
 			_pop_away(n)
 		else:
 			n.visible = not is_unlocked
-			_set_collision(n, not is_unlocked)
+			_set_collision(n, not is_unlocked)     # only the arch posts are solid
 
 func get_spots(kind: String, district := "") -> Array:
 	var arr: Array = spots.get(kind, [])
@@ -816,17 +816,8 @@ func _build_bounds() -> void:
 	var cs := CollisionShape3D.new(); var box := BoxShape3D.new()
 	box.size = Vector3(7.2, 1.0, 40.0); cs.shape = box
 	deck.add_child(cs); deck.position = Vector3(0, -0.5, 194); node.add_child(deck)
-	# district walls (active while locked)
-	for id in ["harbor", "farms", "works", "airfield"]:
-		var r: Rect2 = L.DISTRICTS[id].rect
-		var w := Node3D.new(); w.name = "Walls_" + id; node.add_child(w)
-		var x0: float = max(r.position.x, mn.x); var x1: float = min(r.end.x, mx.x)
-		var z0: float = max(r.position.y, mn.y); var z1: float = min(r.end.y, mx.y)
-		if r.position.y > mn.y: _wall(w, Vector2(x0, z0), Vector2(x1, z0))
-		if r.end.y < mx.y: _wall(w, Vector2(x0, z1), Vector2(x1, z1))
-		if r.position.x > mn.x: _wall(w, Vector2(x0, z0), Vector2(x0, z1))
-		if r.end.x < mx.x: _wall(w, Vector2(x1, z0), Vector2(x1, z1))
-		district_walls[id] = w
+	# (Locked districts used to be fenced by invisible 6 m walls along their whole boundary. They are
+	# open now: you can drive and walk in early; jobs and projects start when the district unlocks.)
 
 func _build_roadblocks() -> void:
 	var node := Node3D.new(); node.name = "Roadblocks"; add_child(node)

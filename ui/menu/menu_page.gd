@@ -97,7 +97,11 @@ func _process(delta: float) -> void:
 	if absf(_fling) < 30.0 or _pos_f <= 0.0 or _pos_f >= _max_scroll():
 		_fling = 0.0
 
+func _shrink() -> void:
+	UIKit.make_shrinkable(self)
+
 func clear() -> void:
+	_shrink.call_deferred()      # runs after the tab's refresh() has rebuilt the list
 	for c in list.get_children():
 		list.remove_child(c)
 		c.queue_free()

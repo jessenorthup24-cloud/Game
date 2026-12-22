@@ -159,6 +159,8 @@ func _check_poi(pp: Vector3) -> void:
 		for id in _sites:
 			if Game.is_restored(id):
 				continue
+			if not Game.is_district_unlocked(str(Game.find_row("restorations", id).get("district", "square"))) and not GP.debug_all_districts:
+				continue      # district not open yet: nothing to restore here (yet)
 			var d := GP.flat_dist(_sites[id].pos, pp)
 			if d < bd:
 				bd = d

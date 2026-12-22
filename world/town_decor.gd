@@ -397,7 +397,8 @@ func _site(s: Dictionary) -> void:
 			for ix in 5:
 				for iz in 8:
 					place(after, "Vung12_Item_201", Vector3(-10 + ix * 5.0, 0, -16.5 + iz * 4.7), PI, 1.5, "", 160)
-			_box_body(after, Vector3(fp.x, 2.0, fp.y), Vector3(0, 1, 0))
+			for ix in 5:       # one solid strip per panel column; the aisles between them stay open
+				_box_body(after, Vector3(2.6, 2.0, 36.0), Vector3(-10 + ix * 5.0, 1, 0))
 		"air_hangar":
 			place(after, "Vung06_Item_102", Vector3.ZERO, 0.0, 0.55, "box")
 		"air_tower":
@@ -467,12 +468,8 @@ func _before_state(before: Node3D, fp: Vector2, id: String) -> void:
 		x += 3.2
 	if _off_road(sxf, Vector3(hx * 0.6, 0, -hz - 0.8), 0.6):
 		place(before, "Vung17_Item_087", Vector3(hx * 0.6, 0, -hz - 0.8), 0.0, 1.5, "")
-	# the lot's collider shrinks until it is clear of every road (a lot next to a road must never block it)
-	var k := 0.7
-	while k > 0.15 and not _box_off_road(sxf, Vector2(fp.x * k, fp.y * k), 0.8):
-		k *= 0.85
-	if k > 0.15:
-		_box_body(before, Vector3(fp.x * k, 1.2, fp.y * k), Vector3(0, 0.6, 0))
+	# No collider: the lot used to hide a 1.2 m solid box (up to 30 x 28 m) over bare dirt, the
+	# "invisible walls" players kept hitting. A sleepy lot is just ground you can drive or walk across.
 
 func _off_road(sxf: Transform3D, local: Vector3, margin: float) -> bool:
 	var w := sxf * local
@@ -660,30 +657,34 @@ func _vehicle(parent: Node3D, vid: String, pos: Vector3, yaw: float, scale: floa
 # =====================================================================
 # roadblocks
 # =====================================================================
+## Gateway into a district that hasn't opened yet: a raised welcome arch over the road, nothing solid.
+## (It used to be a concrete barrier + an invisible wall; districts are explorable before they open,
+## they just have no jobs or projects yet.)
 func _roadblock(n: Node3D) -> void:
-	for i in 3:
-		var x := -4.0 + i * 4.0
-		place(n, "Vung06_Item_262", Vector3(x, 0, 0), 0.0, 1.0, "")
-	place(n, "Vung17_Item_169", Vector3(-5.5, 0, 1.2), 0.0, 1.6, "")
-	place(n, "Vung17_Item_169", Vector3(5.5, 0, 1.2), 0.0, 1.6, "")
-	place(n, "Vung17_Item_118", Vector3(6.5, 0, -0.5), 0.0, 1.4, "")
-	place(n, "Vung17_Item_118", Vector3(-6.5, 0, -0.5), 0.0, 1.4, "")
-	var board := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(3.6, 1.7, 0.15)
-	board.mesh = bm; board.material_override = mat(Color("#3aa6a0")); board.position = Vector3(0, 3.0, 0.2)
+	var did: String = n.get_meta("district")
+	var lvl := 1
+	var g := town.get_node_or_null("/root/Game")
+	if g:
+		lvl = int(g.find_row("districts", did).get("unlock_level", 1))
+	var col := Color("#3aa6a0")
+	for x in [-7.2, 7.2]:
+		var post := MeshInstance3D.new(); var pb := BoxMesh.new(); pb.size = Vector3(0.35, 6.2, 0.35)
+		post.mesh = pb; post.material_override = mat(Color("#fff4e0")); post.position = Vector3(x, 3.1, 0)
+		n.add_child(post)
+		_cyl_body(n, 0.22, 6.2, Vector3(x, 0, 0))      # posts are solid, like any lamp post
+	var board := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(15.0, 1.9, 0.2)
+	board.mesh = bm; board.material_override = mat(col); board.position = Vector3(0, 5.6, 0)
 	n.add_child(board)
 	for sgn in [1.0, -1.0]:
 		var lbl := Label3D.new()
-		lbl.text = "Coming soon!\n" + town.get_district_name(n.get_meta("district"))
-		lbl.font_size = 56; lbl.pixel_size = 0.012; lbl.outline_size = 10
+		lbl.text = "%s\nopens at Town Level %d" % [town.get_district_name(did), lvl]
+		lbl.font_size = 64; lbl.pixel_size = 0.012; lbl.outline_size = 10
 		lbl.modulate = Color("#fff4e0"); lbl.outline_modulate = Color("#2d3142")
-		lbl.position = Vector3(0, 3.0, 0.2 + sgn * 0.09)
+		lbl.position = Vector3(0, 5.6, sgn * 0.12)
 		lbl.rotation.y = 0.0 if sgn > 0 else PI
 		n.add_child(lbl)
-	for x in [-1.6, 1.6]:
-		var post := MeshInstance3D.new(); var pb := BoxMesh.new(); pb.size = Vector3(0.15, 2.4, 0.15)
-		post.mesh = pb; post.material_override = mat(Color("#fff4e0")); post.position = Vector3(x, 1.2, 0.2)
-		n.add_child(post)
-	_box_body(n, Vector3(13, 3, 1.2), Vector3(0, 1.5, 0))
+	for x in [-8.6, 8.6]:
+		place(n, "Vung17_Item_118", Vector3(x, 0, 0.8), 0.0, 1.4, "")    # flower tubs at the kerbs
 
 # =====================================================================
 # runway

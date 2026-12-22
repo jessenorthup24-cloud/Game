@@ -24,7 +24,7 @@ func _ready() -> void:
 	Game.seen_howto = true
 	Game.tutorial_step = 99
 	Game.first_run = false
-	Game.coins = 99999
+	Game.coins = int(OS.get_environment("COINS")) if OS.get_environment("COINS") != "" else 99999
 	Game.level = 14
 	Game.xp = 9000
 	if OS.get_environment("AUDIT") == "title":
@@ -102,6 +102,15 @@ func _book(k: int) -> void:
 
 func _process(_d: float) -> void:
 	f += 1
+	# RESIZE=1: like Android, start in a wider window (nav bar showing) and switch to full screen after
+	# the UI is built; everything must re-fit the new width.
+	if f == 20 and OS.get_environment("RESIZE") != "":
+		get_window().size = Vector2i(720, 1560)
+		# SCALE=1.08: shrink the canvas so UI is 8% bigger relative to the screen (devices render text a
+		# few % wider than this machine; anything that only fits with no slack shows up here)
+		if OS.get_environment("SCALE") != "":
+			get_tree().root.content_scale_factor = float(OS.get_environment("SCALE"))
+		print("[audit] window resized to ", get_window().size, " viewport ", get_viewport().get_visible_rect().size)
 	if f < 40:
 		return
 	wait -= 1

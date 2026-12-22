@@ -65,8 +65,10 @@ func _build_sheet() -> void:
 	var h := UIKit.hbox(14)
 	_title = UIKit.label("Town", "Title")
 	_title.add_theme_font_size_override("font_size", 58)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.clip_text = true
+	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	h.add_child(_title)
-	h.add_child(UIKit.spacer())
 	var cp := UIKit.panel("ChipGold")
 	var ch := UIKit.hbox(8)
 	ch.add_child(UIKit.icon_rect("coin", 48, "glyph"))
@@ -133,6 +135,8 @@ func _build_sheet() -> void:
 	tb_wrap.add_child(tb)
 	v.add_child(tb_wrap)
 	_tab_bar_wrap = tb_wrap
+	UIKit.make_shrinkable(tb_wrap)
+	_sheet.clip_contents = true
 
 var _tab_bar_wrap: PanelContainer
 
@@ -141,8 +145,10 @@ func _layout() -> void:
 	_ins = UIKit.safe_insets(get_viewport(), 0.0)
 	var top := _ins.y + 56.0
 	_sheet.position = Vector2(0, top) if is_open else Vector2(0, vs.y)
-	_sheet.size = Vector2(vs.x, vs.y - top)
-	_sheet.custom_minimum_size = _sheet.size
+	# minimum first: setting size while the old (wider) minimum is in force kept the sheet at its
+	# startup width, so on Android (window widens/narrows when the nav bar hides) it ran off screen
+	_sheet.custom_minimum_size = Vector2(vs.x, vs.y - top)
+	_sheet.size = _sheet.custom_minimum_size
 	var sb: StyleBox = _tab_bar_wrap.get_theme_stylebox("panel")
 	if sb is StyleBoxFlat:
 		(sb as StyleBoxFlat).content_margin_bottom = 10 + _ins.w

@@ -137,6 +137,7 @@ func ride(style: String, seat: Vector3) -> void:
 		_base[i] = _sk.get_bone_pose_rotation(i)
 	scale = Vector3.ONE * 1.3 * RIDER_SCALE
 	_pose_rider(0.0)
+	_add_helmet()
 	# put the hips on the seat
 	var hips := _sk.find_bone("Hips")
 	if hips >= 0:
@@ -148,15 +149,17 @@ func ride(style: String, seat: Vector3) -> void:
 func _pose_rider(phase: float) -> void:
 	for i in _base:
 		_sk.set_bone_pose_rotation(i, _base[i])
-	var tuck := 0.22
-	var arm := 0.55
-	var fore := 0.2
+	# lean forward from the hips, elbows bent, hands low on the grips (an upright torso with straight
+	# arms read as "lying back on the seat" from the high game camera)
+	var tuck := 0.38
+	var arm := 0.62
+	var fore := 0.55
 	match _ride:
-		"seat": tuck = 0.18; arm = 0.5; fore = 0.25
-		"race": tuck = 0.9; arm = 0.75; fore = 0.35
+		"seat": tuck = 0.34; arm = 0.6; fore = 0.6
+		"race": tuck = 0.95; arm = 0.8; fore = 0.4
 	_turn("Abdomen", Vector3.RIGHT, -tuck * 0.5)
 	_turn("Torso", Vector3.RIGHT, -tuck * 0.5)
-	_turn("Head", Vector3.RIGHT, tuck * 0.6)         # keep looking ahead
+	_turn("Head", Vector3.RIGHT, tuck * 0.75)        # keep looking ahead
 	for side in ["L", "R"]:
 		_turn("UpperArm." + side, Vector3.RIGHT, arm)
 		_turn("UpperArm." + side, Vector3.FORWARD, ARM_IN if side == "L" else -ARM_IN)   # hands in to the grips
@@ -170,6 +173,46 @@ func _pose_rider(phase: float) -> void:
 		for side in ["L", "R"]:
 			_turn("UpperLeg." + side, Vector3.RIGHT, -0.25)
 			_turn("LowerLeg." + side, Vector3.RIGHT, 0.55)
+
+const HELMET_COLS := [Color("#ff6f59"), Color("#3aa6a0"), Color("#ffc145"), Color("#6c63ff"), Color("#f2f2f2")]
+
+## A round, bright helmet: reads clearly as "a rider" from the high camera, and it's safer.
+## Sized in world space from the head bone to the top of the mesh (the rig is in centimetres).
+func _add_helmet() -> void:
+	var head := _sk.find_bone("Head")
+	if head < 0:
+		return
+	var att := BoneAttachment3D.new()
+	att.bone_idx = head
+	_sk.add_child(att)
+	var shell := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 1.6
+	shell.mesh = sm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = HELMET_COLS[randi() % HELMET_COLS.size()]
+	m.roughness = 0.35
+	shell.material_override = m
+	att.add_child(shell)
+	_fit_helmet.call_deferred(att, shell)
+
+func _fit_helmet(att: BoneAttachment3D, shell: MeshInstance3D) -> void:
+	if not is_inside_tree():
+		return
+	var top := -INF
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		if mi == shell:
+			continue
+		var a: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		top = maxf(top, a.end.y)
+	var neck := att.global_position
+	var h := maxf(top - neck.y, 0.05)
+	var r := h * 0.4
+	var up := global_basis.orthonormalized().y
+	var back := global_basis.orthonormalized().z      # +Z = backwards for a -Z-forward citizen
+	var want := Transform3D(global_basis.orthonormalized().scaled(Vector3.ONE * r), neck + up * (h * 0.7) + back * (r * 0.2))
+	shell.global_transform = want
 
 ## Rotate a bone about an axis given in this citizen's space (-Z forward), on top of its current pose.
 func _turn(bone: String, axis: Vector3, ang: float) -> void:
