@@ -221,8 +221,10 @@ func _build_environment() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 70.0
 	sun.directional_shadow_fade_start = 0.85
-	sun.shadow_bias = 0.04
-	sun.shadow_normal_bias = 1.2
+	# low biases: with high ones the shadows detach from walls and fences and buildings look like
+	# they float above the lawn (peter-panning)
+	sun.shadow_bias = 0.03
+	sun.shadow_normal_bias = 0.6
 	add_child(sun)
 	kit_mat = load("res://assets/props/kit_mat.tres")
 	lamp_mat = StandardMaterial3D.new()

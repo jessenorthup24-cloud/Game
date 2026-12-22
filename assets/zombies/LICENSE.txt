@@ -1,0 +1,4 @@
+zombie_male.glb, zombie_female.glb: Quaternius zombie characters (CC0), supplied by the project
+owner. Converted to compact .glb keeping Idle, Walk, Run, Punch, RecieveHit, Death, SwordSlash,
+Shoot_OneHanded and Victory. The player also borrows SwordSlash / Shoot_OneHanded from these
+(same rig as the town's citizens).

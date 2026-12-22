@@ -814,6 +814,120 @@ func _plaza() -> void:
 # =====================================================================
 # farms: fields with crops, fences, animals
 # =====================================================================
+const SOIL_GAP := 1.0     # m of grass between a field's soil and a road's edge
+
+## Inside a building lot's footprint (grown by margin)? Fields leave houses and their yards alone.
+func _in_lot(p: Vector2, margin: float) -> bool:
+	for l in town.lots:
+		var lp: Vector2 = l.pos
+		var hs: Vector2 = (l.size as Vector2) * 0.5 + Vector2(margin, margin)
+		if lp.distance_to(p) > hs.length():
+			continue
+		var d := (p - lp).rotated(float(l.yaw))
+		if absf(d.x) <= hs.x and absf(d.y) <= hs.y:
+			return true
+	return false
+const FENCE_GAP := 1.2
+
+## A straight run of 2.2 m fence sections from a to b (axis-aligned). Sections that would sit on or
+## hang over a road are left out (an open gateway where the road goes through), and each unbroken
+## stretch gets one solid collider so you can't drive through the fence.
+func _fence_line(item: String, a: Vector2, b: Vector2) -> void:
+	var dir := (b - a).normalized()
+	var yaw := 0.0 if absf(dir.x) > 0.5 else PI / 2
+	var n := int(a.distance_to(b) / 2.2)
+	var run_start := -1
+	for i in n + 1:
+		var ok := i < n
+		if ok:
+			var c := a + dir * (i * 2.2 + 1.1)
+			for q in [c - dir * 1.1, c, c + dir * 1.1]:
+				if town.roads.distance_to_road(q) < FENCE_GAP or _in_lot(q, 1.0):
+					ok = false
+			if ok:
+				batch(item, Vector3(c.x, 0, c.y), yaw, 1.0, true, 90)
+		if ok and run_start < 0:
+			run_start = i
+		elif not ok and run_start >= 0:
+			var s := a + dir * (run_start * 2.2)
+			var e := a + dir * (i * 2.2)
+			var mid := (s + e) * 0.5
+			var length := s.distance_to(e)
+			var size := Vector3(length, 1.2, 0.25) if yaw == 0.0 else Vector3(0.25, 1.2, length)
+			_box_body(statics, size, Vector3(mid.x, 0.6, mid.y))
+			run_start = -1
+
+## One fenced field of `crop` filling rect r (already clear of roads and lots).
+func _field(r: Rect2, crop: String, soil: Material) -> void:
+	var c := r.get_center()
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new(); pm.size = r.size
+	mi.mesh = pm; mi.material_override = soil
+	mi.position = Vector3(c.x, 0.03, c.y)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	var x := r.position.x + 1.25
+	while x < r.end.x - 0.5:
+		var z := r.position.y + 1.0
+		while z < r.end.y - 0.5:
+			if town.roads.distance_to_road(Vector2(x, z)) > 2.0 and not _in_lot(Vector2(x, z), 2.0):
+				batch(crop, Vector3(x + rng.randf_range(-0.2, 0.2), 0, z), rng.randf() * TAU, rng.randf_range(1.3, 1.7), false, 90)
+			z += 1.6
+		x += 2.5
+	tree_cols.append([c, max(r.size.x, r.size.y) * 0.55])
+	var fence := "Vung20_Item_084"
+	var p := r.position - Vector2(1, 1)
+	var e := r.end + Vector2(1, 1)
+	_fence_line(fence, Vector2(p.x, p.y), Vector2(e.x, p.y))
+	_fence_line(fence, Vector2(p.x, e.y), Vector2(e.x, e.y))
+	_fence_line(fence, Vector2(p.x, p.y), Vector2(p.x, e.y))
+	_fence_line(fence, Vector2(e.x, p.y), Vector2(e.x, e.y))
+
+## The design's field rectangles were drawn by hand; roads and house lots now cross some of them.
+## Keep the biggest clean rectangle(s) inside each (1 m grid, the classic largest-rectangle-in-a-
+## histogram search), so fields stay tidy rectangles that never sit on a road or under a house.
+func _clean_field_rects(r: Rect2) -> Array:
+	var nx := int(r.size.x)
+	var nz := int(r.size.y)
+	var ok := []
+	for ix in nx:
+		var col := []
+		for iz in nz:
+			var q := r.position + Vector2(ix + 0.5, iz + 0.5)
+			col.append(town.roads.distance_to_road(q) > SOIL_GAP + 1.2 and not _in_lot(q, 1.5))
+		ok.append(col)
+	var out := []
+	for pass_ in 2:
+		var best := Rect2i()
+		var best_a := 0
+		var hgt := PackedInt32Array()
+		hgt.resize(nx)
+		for iz in nz:
+			for ix in nx:
+				hgt[ix] = hgt[ix] + 1 if ok[ix][iz] else 0
+			for ix in nx:
+				if hgt[ix] == 0:
+					continue
+				var h := hgt[ix]
+				var x0 := ix
+				while x0 > 0 and hgt[x0 - 1] >= h:
+					x0 -= 1
+				var x1 := ix
+				while x1 < nx - 1 and hgt[x1 + 1] >= h:
+					x1 += 1
+				var area := (x1 - x0 + 1) * h
+				if area > best_a:
+					best_a = area
+					best = Rect2i(x0, iz - h + 1, x1 - x0 + 1, h)
+		if best_a < 140 or best.size.x < 7 or best.size.y < 7:
+			break
+		out.append(Rect2(r.position + Vector2(best.position), Vector2(best.size)))
+		for ix in range(best.position.x - 2, best.end.x + 2):
+			for iz in range(best.position.y - 2, best.end.y + 2):
+				if ix >= 0 and ix < nx and iz >= 0 and iz < nz:
+					ok[ix][iz] = false
+	return out
+
 func _farm_fields() -> void:
 	var fields := [
 		[Rect2(-245, -165, 60, 40), "Vung19_Item_032"],
@@ -830,36 +944,8 @@ void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz; }
 void fragment(){ float r = 0.5 + 0.5 * sin(wp.x * 3.14159 / 1.25); ALBEDO = mix(vec3(0.45,0.33,0.22), vec3(0.58,0.43,0.29), smoothstep(0.3,0.7,r)); ROUGHNESS = 1.0; }"""
 	soil.shader = sh
 	for f in fields:
-		var r: Rect2 = f[0]
-		var c := r.get_center()
-		var mi := MeshInstance3D.new()
-		var pm := PlaneMesh.new(); pm.size = r.size
-		mi.mesh = pm; mi.material_override = soil
-		mi.position = Vector3(c.x, 0.03, c.y)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(mi)
-		var x := r.position.x + 1.25
-		while x < r.end.x - 0.5:
-			var z := r.position.y + 1.0
-			while z < r.end.y - 0.5:
-				if town.roads.distance_to_road(Vector2(x, z)) > 2.0:
-					batch(f[1], Vector3(x + rng.randf_range(-0.2, 0.2), 0, z), rng.randf() * TAU, rng.randf_range(1.3, 1.7), false, 90)
-				z += 1.6
-			x += 2.5
-		tree_cols.append([c, max(r.size.x, r.size.y) * 0.55])
-		var fence := "Vung20_Item_084"
-		var p := r.position - Vector2(1, 1)
-		var e := r.end + Vector2(1, 1)
-		var t := p.x
-		while t < e.x:
-			batch(fence, Vector3(t + 1.1, 0, p.y), 0.0, 1.0, true, 90)
-			batch(fence, Vector3(t + 1.1, 0, e.y), 0.0, 1.0, true, 90)
-			t += 2.2
-		t = p.y
-		while t < e.y:
-			batch(fence, Vector3(p.x, 0, t + 1.1), PI / 2, 1.0, true, 90)
-			batch(fence, Vector3(e.x, 0, t + 1.1), PI / 2, 1.0, true, 90)
-			t += 2.2
+		for r in _clean_field_rects(f[0]):
+			_field(r, f[1], soil)
 	var pad := Rect2(-252, -74, 20, 24)   # west of the Ff crossroads (the old pen fenced both country roads)
 	var animals := ["Vung23_Item_010", "Vung23_Item_008", "Vung23_Item_009", "Vung23_Item_022", "Vung23_Item_001"]
 	for i in 14:

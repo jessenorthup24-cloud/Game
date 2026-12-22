@@ -12,6 +12,7 @@ var cam: CameraRig
 var jobs: Node
 var traffic: Node
 var pickups: Node
+var plush: PlushHunt
 var peds: Node
 var hud: Node
 var menu: Node
@@ -55,6 +56,10 @@ func _ready() -> void:
 	pickups.name = "Pickups"
 	add_child(pickups)
 	pickups.setup(player, cam)
+	plush = PlushHunt.new()
+	plush.name = "PlushHunt"
+	add_child(plush)
+	plush.setup(player)
 	mansion = Mansion.new()
 	mansion.name = "Mansion"
 	add_child(mansion)

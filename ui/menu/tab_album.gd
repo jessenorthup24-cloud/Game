@@ -12,17 +12,24 @@ func refresh() -> void:
 		list.add_child(UIKit.label("%d of %d stickers found. Look in alleys, on beaches and behind buildings!" % [Game.collectibles.size(), total], "Small", HORIZONTAL_ALIGNMENT_LEFT, true))
 		for d in Game.table("districts"):
 			list.add_child(_sticker_set(d))
+	elif mode == "plushies":
+		var total := Game.table("plushies").size()
+		list.add_child(UIKit.label("%d of %d Squishies found. They hide behind houses, in back yards and under trees. Listen for a squeak! Tap one you've found to give it a squish." % [Game.plushies.size(), total], "Small", HORIZONTAL_ALIGNMENT_LEFT, true))
+		for d in Game.table("districts"):
+			list.add_child(_plush_set(d))
 	else:
 		_postcards()
 	stagger()
 
 func _switcher() -> Control:
 	var h := UIKit.hbox(12)
-	for m in [["stickers", "Stickers", "collection-book"], ["postcards", "Postcards", "photo-frame"]]:
+	for m in [["stickers", "Stickers", "collection-book"], ["plushies", "Squishies", "heart"], ["postcards", "Postcards", "photo-frame"]]:
 		var b := UIKit.button(m[1], "PrimaryButton" if mode == m[0] else "SoftButton", m[2], 92)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.click_sound = "tap"
-		b.add_theme_constant_override("icon_max_width", 44)
+		b.add_theme_constant_override("icon_max_width", 30)
+		b.add_theme_constant_override("h_separation", 6)
+		b.add_theme_font_size_override("font_size", 26)      # three across on a phone
 		b.pressed.connect(func() -> void:
 			mode = m[0]
 			refresh())
@@ -144,3 +151,54 @@ func _postcard(vp: Dictionary) -> Control:
 	v.add_child(dn)
 	card.add_child(v)
 	return card
+
+## Plushies found in one district (PlushHunt): their portraits, or a shy silhouette.
+func _plush_set(d: Dictionary) -> Control:
+	var p := UIKit.panel("Card")
+	var v := UIKit.vbox(14)
+	var rows := Game.table("plushies").filter(func(r): return r.district == d.id)
+	var got := rows.filter(func(r): return Game.plushies.has(r.id)).size()
+	var h := UIKit.hbox(12)
+	h.add_child(UIKit.icon_rect(d.get("icon", "map"), 64, "color"))
+	var tl := UIKit.label(d.get("name", d.id), "Subheading")
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(tl)
+	h.add_child(UIKit.chip("heart", "%d/%d" % [got, rows.size()], "ChipGold" if got == rows.size() and got > 0 else "Chip", 36))
+	v.add_child(h)
+	var g := GridContainer.new()
+	g.columns = 4
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 12)
+	var unlocked := Game.is_district_unlocked(d.id)
+	for r in rows:
+		var found := Game.plushies.has(r.id)
+		var cell := UIKit.vbox(2)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var img := TextureRect.new()
+		var pth := "res://assets/ui/plush/%s.png" % r.id
+		img.texture = load(pth) if ResourceLoader.exists(pth) else null
+		img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		img.custom_minimum_size = Vector2(120, 120)
+		if not found:
+			img.modulate = Color(0.25, 0.22, 0.3, 0.22 if unlocked else 0.1)
+			cell.add_child(img)
+		else:
+			# found: tap to hold it and give it a squish
+			var b := Button.new()
+			b.flat = true
+			b.custom_minimum_size = Vector2(120, 120)
+			b.focus_mode = Control.FOCUS_NONE
+			img.set_anchors_preset(Control.PRESET_FULL_RECT)
+			img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(img)
+			var rid: String = r.id
+			b.pressed.connect(func() -> void: SquishViewer.open(rid, self))
+			cell.add_child(b)
+		var nl := UIKit.label(str(r.name) if found else "?", "Caption", HORIZONTAL_ALIGNMENT_CENTER, true)
+		nl.custom_minimum_size = Vector2(120, 0)
+		cell.add_child(nl)
+		g.add_child(cell)
+	v.add_child(g)
+	p.add_child(v)
+	return p

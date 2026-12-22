@@ -35,6 +35,7 @@ var unlocked_vehicles: Array = []
 var restorations: Array = []          # completed project ids
 var collectibles: Array = []          # found sticker ids
 var viewpoints: Array = []            # found viewpoint ids
+var plushies: Array = []              # found plush toy ids (PlushHunt)
 var photos: Array = []                # user:// paths of postcard photos
 var wishes: Dictionary = {}           # wish_id -> progress (Agent C defines)
 var stats: Dictionary = {"jobs": 0, "distance_m": 0.0, "play_seconds": 0.0, "honks": 0}
@@ -296,6 +297,26 @@ func find_collectible(id: String) -> void:
 		_grant_set_reward(set_id)
 	mark_dirty()
 
+## A plush toy found somewhere in town: a few coins, and every tenth one is a little celebration.
+const PLUSH_COINS := 25
+const PLUSH_MILESTONE_COINS := 400
+func find_plush(id: String) -> void:
+	if plushies.has(id):
+		return
+	plushies.append(id)
+	add_coins(PLUSH_COINS)
+	add_xp(10)
+	Events.plush_found.emit(id)
+	var n := plushies.size()
+	var total := table("plushies").size()
+	if n == total:
+		add_coins(PLUSH_MILESTONE_COINS * 3)
+		Events.big_moment.emit("Every Squishy found!", "All %d friends are home. +%d coins" % [total, PLUSH_MILESTONE_COINS * 3], "heart")
+	elif n % 10 == 0:
+		add_coins(PLUSH_MILESTONE_COINS)
+		Events.big_moment.emit("%d Squishies found!" % n, "+%d coins. %d still hiding around town." % [PLUSH_MILESTONE_COINS, total - n], "heart")
+	mark_dirty()
+
 func set_count(set_id: String) -> Vector2i:
 	var total := 0
 	var got := 0
@@ -343,7 +364,7 @@ func save_game() -> void:
 		"restorations": restorations, "collectibles": collectibles, "viewpoints": viewpoints,
 		"photos": photos, "wishes": wishes, "stats": stats, "settings": settings,
 		"first_run": first_run, "tutorial_step": tutorial_step, "seen_howto": seen_howto,
-		"mansion_stage": mansion_stage,
+		"mansion_stage": mansion_stage, "plushies": plushies,
 	}
 	var f := FileAccess.open(SAVE_PATH + ".tmp", FileAccess.WRITE)
 	if f == null:
@@ -369,6 +390,7 @@ func load_game() -> void:
 	tutorial_step = int(d.get("tutorial_step", 99 if not first_run else 0))
 	seen_howto = bool(d.get("seen_howto", false))
 	mansion_stage = clampi(int(d.get("mansion_stage", 0)), 0, table("mansion").size())
+	plushies = d.get("plushies", [])
 	if int(d.get("v", 1)) < 2:
 		xp = int(round(xp * 2.2))           # same place on the longer v1.1 level curve
 	level = clampi(level, 1, max_level())
@@ -380,7 +402,7 @@ func reset_save() -> void:
 	restorations = []; collectibles = []; viewpoints = []; photos = []; wishes = {}
 	stats = {"jobs": 0, "distance_m": 0.0, "play_seconds": 0.0, "honks": 0}
 	settings = keep_settings
-	first_run = true; tutorial_step = 0; seen_howto = false; mansion_stage = 0
+	first_run = true; tutorial_step = 0; seen_howto = false; mansion_stage = 0; plushies = []
 	_ensure_starter()
 	if wishes_mgr and wishes_mgr.has_method("reset"):
 		wishes_mgr.reset()

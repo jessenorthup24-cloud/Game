@@ -35,6 +35,9 @@ var braking := false
 var vy := 0.0
 var grounded := true
 var skid := 0.0
+## 0..1: how far into a drift we are. Cars slide out when you turn hard at speed: the tail steps out,
+## the tyres smoke and leave marks, and it settles back when you ease off the turn.
+var drift := 0.0
 var offroad := false
 var kmh := 0.0
 
@@ -280,8 +283,8 @@ func _drive(delta: float, want_throttle: float, want_steer: float, want_brake: b
 		else:
 			speed = move_toward(speed, target, 3.0 * delta)
 	else:
-		# lift: gentle brake to a stop
-		var dec := 4.2 + absf(speed) * 0.12
+		# lift: brake firmly to a stop (letting go of the screen should feel like stopping)
+		var dec := 9.0 + absf(speed) * 0.3
 		speed = move_toward(speed, 0.0, dec * delta)
 		braking = absf(speed) > 0.5
 	if offroad:
@@ -300,6 +303,16 @@ func _drive(delta: float, want_throttle: float, want_steer: float, want_brake: b
 		low = clampf(vabs / 3.0, 0.0, 1.0)
 		var bike_target := -steer * yaw_rate_max * low * high * dir
 		yaw_rate = GP.damp(_yaw_rate, bike_target, 5.5, delta)
+	# --- drift: hard steering at speed lets the back end go (cars only)
+	var want_drift := 0.0
+	if not model.is_bike and speed > 0.0:
+		var fast := clampf((vabs / max_speed - 0.35) / 0.3, 0.0, 1.0)
+		var hard := clampf((absf(steer) - 0.55) / 0.35, 0.0, 1.0)
+		want_drift = fast * hard
+	drift = GP.damp(drift, want_drift, 6.0 if want_drift > drift else 2.5, delta)
+	yaw_rate *= 1.0 + drift * 0.35            # the nose swings in further than the car is travelling
+	if drift > 0.2:
+		speed = move_toward(speed, speed * 0.97, absf(speed) * 0.08 * delta)   # a slide scrubs a little speed
 	_yaw_rate = yaw_rate
 	rotate_y(yaw_rate * delta)
 	fwd = -global_transform.basis.z
@@ -308,11 +321,12 @@ func _drive(delta: float, want_throttle: float, want_steer: float, want_brake: b
 	# --- planar velocity with a touch of slip
 	var desired := fwd * speed
 	var grip := 9.0 if not model.is_bike else 12.0
+	grip = lerpf(grip, 1.6, drift)           # sliding: momentum carries on while the car points into the turn
 	planar_vel = planar_vel.lerp(desired, 1.0 - exp(-grip * delta))
 	var slip := 0.0
 	if planar_vel.length() > 2.0:
 		slip = absf(planar_vel.normalized().cross(fwd).y)
-	skid = GP.damp(skid, clampf(slip * 6.0 + (absf(steer) * vabs / max_speed - 0.75) * 2.5, 0.0, 1.0), 10.0, delta)
+	skid = GP.damp(skid, clampf(slip * 6.0 + (absf(steer) * vabs / max_speed - 0.75) * 2.5 + drift, 0.0, 1.0), 10.0, delta)
 	# --- vertical: hover follow
 	var ground := _sample_ground()
 	if ground.hit:

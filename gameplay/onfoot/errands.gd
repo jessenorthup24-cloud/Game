@@ -10,6 +10,10 @@ extends Node
 ##             pop it in the pen.
 ##   deliver - a post round: walk the neighborhood and drop letters / bouquets / lunchboxes into the
 ##             mailboxes (flags pop up as you go).
+##   chop    - borrow an axe, fell the ribboned trees nearby (stand by one to swing), carry the logs
+##             back to the giver's woodpile.
+##   defend  - borrow the district's foam blaster and keep zombies away from the giver's door for a
+##             few waves; it aims and fires by itself (DefendJob).
 ##
 ## Every errand has a par time: beat it for a speedy tip. Pick up by walking into the pile / animal,
 ## put down by walking into the glowing drop spot. Regular townsfolk can be chatted with ("Say hi").
@@ -264,9 +268,18 @@ func _is_free(base: Vector3, half: Vector3, yaw := 0.0) -> bool:
 
 func _first_free(cands: Array, half: Vector3, yaw := 0.0) -> Vector3:
 	for c in cands:
-		if _is_free(c, half, yaw):
+		if _is_free(c, half, yaw) and _off_road(c, maxf(half.x, half.z)):
+			return c
+	for c in cands:
+		if _off_road(c, maxf(half.x, half.z)):
 			return c
 	return cands[0]
+
+## Not on the tarmac (props and pens belong on the pavement or the grass).
+func _off_road(p: Vector3, margin := 0.5) -> bool:
+	if main == null or main.town == null or main.town.roads == null:
+		return true
+	return main.town.roads.distance_to_road(Vector2(p.x, p.z)) > margin
 
 func _ground(p: Vector3, y: float) -> Vector3:
 	return Vector3(p.x, y, p.z)
@@ -308,6 +321,13 @@ func _start(id: String) -> void:
 			if not _setup_deliver():
 				active.kind = "stock"
 				_setup_stock()
+		"chop":
+			_setup_chop()
+		"defend":
+			var job := DefendJob.new()
+			add_child(job)
+			active.job = job
+			job.setup(self, active)
 		_:
 			_setup_stock()
 	active.props.append(npc)
@@ -320,6 +340,8 @@ func _opening_line() -> String:
 	match active.kind:
 		"roundup": return "They went that way!"
 		"deliver": return "Thank you so much!"
+		"chop": return "Here's my axe. Mind your toes!"
+		"defend": return "Here, take my %s!" % str(Gear.blaster(str(active.tpl.get("blaster", "popper"))).name)
 		_: return "Over here!"
 
 func _hint_once() -> void:
@@ -334,6 +356,8 @@ func _hint_once() -> void:
 		"stock": text = "Walk into the pile to grab, then into the glowing spot by the door"
 		"roundup": text = "Push the stick all the way to sprint. Catch one, then carry it to the pen"
 		"deliver": text = "Follow the arrow and walk up to each mailbox"
+		"chop": text = "Stand next to a ribboned tree to chop it, then carry the logs to the woodpile"
+		"defend": text = "Your blaster aims and fires by itself. Keep the zombies away from the door"
 	Events.hud_hint.emit(text, "touch-hold", 6.0)
 
 ## The delivery pile: a pallet stacked neatly with the items, on the pavement beside the giver.
@@ -617,16 +641,24 @@ func _tick_animals(delta: float) -> void:
 # ------------------------------------------------------------------ HUD text / arrow
 func _noun(n: int) -> String:
 	var t: Dictionary = active.tpl
-	var item: String = str(t.get("animal", t.get("item", "box")))
+	var item: String = str(t.get("animal", t.get("item", "log" if active.kind == "chop" else "box")))
 	var names := {"box": "boxes", "parcel": "parcels", "sack": "sacks", "crate": "crates", "bucket": "buckets",
 		"suitcase": "suitcases", "hay": "hay bales", "toolbox": "toolboxes", "chicken": "hens", "duckling": "ducklings",
-		"piglet": "piglets", "letters": "mailboxes", "flowers": "bouquets", "lunch": "lunchboxes"}
+		"piglet": "piglets", "letters": "mailboxes", "flowers": "bouquets", "lunch": "lunchboxes", "log": "logs"}
 	return names.get(item, item + "s") if n != 1 else item
 
 func _announce(quiet := false) -> void:
 	if active.is_empty():
 		return
 	var t: Dictionary = active.tpl
+	if active.kind == "defend":
+		var dtext: String = (active.job as DefendJob).objective_text()
+		if quiet:
+			Events.objective_tick.emit(dtext)
+		else:
+			Events.objective_changed.emit(dtext, "shield-check")
+		Events.nav_target_changed.emit(null)
+		return
 	var left := float(active.par) - (_t - float(active.t0))
 	var tip := "   tip %d:%02d" % [int(left) / 60, int(left) % 60] if left > 0.0 else ""
 	var text := "%s  %d / %d %s%s" % [str(t.get("title", t.giver)), active.count, active.total, _noun(active.total), tip]
@@ -639,6 +671,7 @@ func _announce(quiet := false) -> void:
 func _kind_icon() -> String:
 	match active.kind:
 		"roundup": return "wheat"
+		"chop": return "wood-log"
 		"deliver": return "quest-marker"
 		"van": return "package"
 		"load": return "package"
@@ -662,6 +695,28 @@ func goal_point() -> Variant:
 					if d < bd:
 						bd = d
 						best = (a.body as Node3D).global_position
+			return best
+		"defend":
+			return (active.job as DefendJob).goal_point()
+		"chop":
+			if not _held.is_empty():
+				return active.drop
+			var best: Variant = null
+			var bd := INF
+			for it in active.loose:
+				if is_instance_valid(it):
+					var d := GP.flat_dist(it.global_position, me)
+					if d < bd:
+						bd = d
+						best = (it as Node3D).global_position
+			if best != null:
+				return best
+			for tr in active.trees:
+				if int(tr.hp) > 0:
+					var d := GP.flat_dist(tr.node.global_position, me)
+					if d < bd:
+						bd = d
+						best = (tr.node as Node3D).global_position
 			return best
 		"deliver":
 			var best: Variant = null
@@ -712,7 +767,7 @@ func _make_arrow() -> Node3D:
 	return root
 
 func _update_arrow() -> void:
-	var g: Variant = goal_point() if not active.is_empty() and active.kind != "deliver" else null
+	var g: Variant = goal_point() if not active.is_empty() and active.kind != "deliver" and active.kind != "defend" else null
 	if g == null or _walker() == null:
 		_arrow.visible = false
 		return
@@ -720,6 +775,8 @@ func _update_arrow() -> void:
 	var h := 1.5
 	if active.kind == "roundup" and _held.is_empty():
 		h = 1.1
+	elif active.kind == "chop" and _held.is_empty() and active.loose.is_empty():
+		h = 4.9
 	elif _held.is_empty() and not active.pile.is_empty() and active.loose.is_empty():
 		h = 1.0 + float(ceili(active.pile.size() / 4.0)) * 0.45
 	_arrow.global_position = (g as Vector3) + Vector3.UP * (h + sin(_t * 4.0) * 0.15)
@@ -773,12 +830,13 @@ func _cap() -> int:
 	var t: Dictionary = active.tpl
 	match str(t.get("item", "box")):
 		"parcel": return 3
-		"box", "suitcase", "bucket": return 2
+		"box", "suitcase", "bucket", "log": return 2
 	return 1
 
 func _tick_errand(delta: float) -> void:
 	var me := GP.actor_pos(main.player)
-	if not active.done and GP.flat_dist(me, active.giver_pos) > GIVE_UP_RANGE:
+	var give_up := 70.0 if active.kind == "defend" else GIVE_UP_RANGE
+	if not active.done and GP.flat_dist(me, active.giver_pos) > give_up:
 		Events.toast.emit("%s will finish up another day." % active.tpl.giver.get_slice(" ", 0), "retry")
 		_end(false)
 		return
@@ -793,6 +851,13 @@ func _tick_errand(delta: float) -> void:
 	match active.kind:
 		"roundup": _tick_roundup(w)
 		"deliver": _tick_deliver(w)
+		"chop":
+			_tick_chop(w, delta)
+			_tick_carry(w)
+		"defend":
+			if w.tool_id != str(active.tpl.get("blaster", "popper")):
+				w.equip(str(active.tpl.get("blaster", "popper")))
+			w.cam_zoom = 2.0      # see them coming
 		_: _tick_carry(w)
 
 func _tick_carry(w: PlayerWalker) -> void:
@@ -874,6 +939,9 @@ func _place(it: Node3D, delay: float) -> void:
 			var hz := (float(bed.z1) - float(bed.z0)) * 0.5
 			local = _grid_slot(slot, size, Vector2(float(bed.hw), hz), float(bed.y), true)
 			local.origin.z += float(bed.z0) + hz
+		"chop":
+			parent = active.dest
+			local = _rack_slot(slot)
 		"van":
 			parent = active.vehicle
 			var vm: VehicleModel = active.vehicle_model
@@ -1082,6 +1150,10 @@ func _complete() -> void:
 			hold_for = 1.6
 		"roundup":
 			_happy_animals()
+		"chop":
+			VehicleFX.sparkle(self, (active.drop as Vector3) + Vector3.UP * 1.2, Color(1.0, 0.85, 0.35), 24)
+		"defend":
+			hold_for = 1.6
 		"deliver":
 			if is_instance_valid(npc):
 				npc.global_position = GP.actor_pos(main.player) + Vector3(1.5, 0, 1.0)   # catches up to say thanks
@@ -1164,6 +1236,13 @@ func _end(done: bool) -> void:
 	if w and not _held.is_empty():
 		for it in _release_all(w):
 			it.queue_free()
+	if w:
+		w.unequip()
+		w.cam_zoom = 1.0
+	var job: Node = active.get("job")
+	if job and is_instance_valid(job):
+		job.cleanup()
+		job.queue_free()
 	_held.clear()
 	var junk: Array = active.props + active.items + active.loose
 	active = {}
@@ -1176,3 +1255,164 @@ func _end(done: bool) -> void:
 			tw.tween_interval(5.0 if done else 1.0)
 			tw.tween_property(n, "scale", Vector3.ONE * 0.01, 0.4)
 			tw.tween_callback(n.queue_free)
+
+# ------------------------------------------------------------------ wood runs
+func _setup_chop() -> void:
+	var gp: Vector3 = active.giver_pos
+	var into: Vector3 = active.into
+	var along: Vector3 = active.along
+	var yaw := atan2(-along.x, -along.z)
+	var rack_pos := _first_free([gp + along * 2.2, gp - along * 2.2, gp + into * 1.5 + along * 2.0, gp + into * 2.5 - along * 2.0, gp + into * 3.0, gp - into * 1.0 + along * 2.5],
+		Vector3(0.6, 0.6, 0.85), yaw)
+	rack_pos.y = gp.y
+	var rack := ErrandProps.log_rack()
+	add_child(rack)
+	rack.global_position = rack_pos
+	rack.rotation.y = yaw
+	active.props.append(rack)
+	active.dest = rack
+	active.drop = rack_pos
+	_drop_ring(rack_pos, "")
+	# the grove: spots on open ground around the giver, away from roads, buildings and each other
+	var n_trees := ceili(float(active.total) / 2.0)
+	active.trees = []
+	var spots := []
+	var tries := 0
+	var kind := str(active.tpl.get("tree", "pine"))
+	while spots.size() < n_trees and tries < 160:
+		tries += 1
+		var a := randf() * TAU
+		var r := randf_range(7.0, 18.0 + tries * 0.12)
+		var p := gp + Vector3(cos(a), 0, sin(a)) * r
+		p.y = gp.y
+		if GP.flat_dist(p, GP.nearest_road(p)) < 5.5:
+			continue
+		var crowded := false
+		for o in spots:
+			if GP.flat_dist(o, p) < 3.6:
+				crowded = true
+		if crowded or not _is_free(p, Vector3(1.1, 1.5, 1.1)):
+			continue
+		spots.append(p)
+	if spots.size() < n_trees:          # very built-up block: allow the pavement edge
+		for i in n_trees - spots.size():
+			spots.append(gp + into * 3.0 + along * (4.0 + i * 3.6))
+	for p in spots:
+		var tree := ErrandProps.chop_tree(kind)
+		add_child(tree)
+		tree.global_position = p
+		tree.rotation.y = randf() * TAU
+		var body := StaticBody3D.new()
+		body.collision_layer = GP.LAYER_WORLD
+		var cs := CollisionShape3D.new()
+		var sh := CylinderShape3D.new()
+		sh.radius = 0.3
+		sh.height = 2.0
+		cs.shape = sh
+		cs.position.y = 1.0
+		body.add_child(cs)
+		tree.add_child(body)
+		tree.scale = Vector3.ONE * 0.05
+		tree.create_tween().tween_property(tree, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		active.props.append(tree)
+		active.trees.append({"node": tree, "hp": 3, "body": body})
+	active.swing_t = 0.0
+	var far := 0.0
+	for p in spots:
+		far = maxf(far, GP.flat_dist(p, rack_pos))
+	active.par = 18.0 + n_trees * 6.0 + ceili(float(active.total) / 2.0) * (2.0 * far / 3.0 + 2.0)
+
+func _tick_chop(w: PlayerWalker, delta: float) -> void:
+	if w.tool_id != "axe":
+		w.equip("axe")
+	w.cam_zoom = 1.15
+	active.swing_t = maxf(0.0, float(active.swing_t) - delta)
+	if not _held.is_empty():
+		w.face_target = null
+		return
+	var near: Dictionary = {}
+	var bd := 1.75
+	for tr in active.trees:
+		if int(tr.hp) <= 0:
+			continue
+		var d := GP.flat_dist(tr.node.global_position, w.global_position)
+		if d < bd:
+			bd = d
+			near = tr
+	if near.is_empty():
+		w.face_target = null
+		return
+	w.face_target = (near.node as Node3D).global_position
+	if float(active.swing_t) > 0.0:
+		return
+	active.swing_t = 0.85
+	w.avatar.play_once("SwordSlash", 1.5)
+	var tr := near
+	get_tree().create_timer(0.3).timeout.connect(func() -> void:
+		if not active.is_empty() and is_instance_valid(w) and int(tr.hp) > 0:
+			_chop_hit(tr, w))
+
+func _chop_hit(tr: Dictionary, w: PlayerWalker) -> void:
+	var tree: Node3D = tr.node
+	tr.hp = int(tr.hp) - 1
+	var dir := Vector3(tree.global_position.x - w.global_position.x, 0, tree.global_position.z - w.global_position.z).normalized()
+	ErrandProps.chips(self, tree.global_position + Vector3.UP * 0.9 - dir * 0.25, -dir)
+	GP.sfx("axe_chop", tree.global_position, -2.0, randf_range(0.92, 1.08))
+	GP.haptic(25, 0.5)
+	var pivot: Node3D = tree.get_node("Pivot")
+	var axis := Vector3.UP.cross(dir).normalized()
+	if int(tr.hp) > 0:
+		var tw := pivot.create_tween()
+		tw.tween_property(pivot, "basis", Basis(axis, 0.06), 0.06)
+		tw.tween_property(pivot, "basis", Basis.IDENTITY, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		if int(tr.hp) == 1 and randf() < 0.6:
+			_say("One more swing!", 1.2)
+		return
+	# timber!
+	_say("Timber!", 1.6)
+	(tr.body as Node).queue_free()
+	tree.get_node("Pivot/Ribbon").visible = false
+	GP.sfx("tree_fall", tree.global_position, 0.0)
+	# fall away from the player around the base, with a little bounce on landing
+	var local_axis := tree.global_basis.inverse() * axis
+	var tw := pivot.create_tween()
+	tw.tween_method(func(k: float) -> void:
+		pivot.basis = Basis(local_axis.normalized(), k * k * 1.52), 0.0, 1.0, 1.0)
+	tw.tween_method(func(k: float) -> void:
+		pivot.basis = Basis(local_axis.normalized(), 1.52 + sin(k * PI) * 0.08 - 0.02 * k), 0.0, 1.0, 0.3)
+	tw.tween_callback(func() -> void:
+		if active.is_empty():
+			return
+		var land := tree.global_position + dir * 2.2
+		VehicleFX.poof(self, land + Vector3.UP * 0.3, Color(0.9, 0.85, 0.7, 0.85), 1.4, 16)
+		VehicleFX.poof(self, land + dir * 1.2 + Vector3.UP * 0.6, Color(0.45, 0.72, 0.4, 0.9), 1.2, 14)   # leaves
+		Events.player_bumped.emit(0.6)
+		GP.haptic(60, 0.8))
+	tw.tween_interval(0.35)
+	tw.tween_callback(func() -> void:
+		if active.is_empty():
+			return
+		pivot.visible = false
+		for i in 2:
+			var lg := ErrandProps.log_item()
+			add_child(lg)
+			lg.global_position = tree.global_position + dir * (1.1 + i * 1.3) + Vector3(0, 0.02, 0)
+			lg.rotation.y = atan2(-dir.x, -dir.z) + PI / 2 + randf_range(-0.2, 0.2)
+			lg.scale = Vector3.ONE * 0.2
+			lg.create_tween().tween_property(lg, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			active.loose.append(lg)
+		VehicleFX.poof(self, tree.global_position + dir * 1.8 + Vector3.UP * 0.4, Color(0.95, 0.9, 0.8, 0.8), 1.0, 12)
+		_announce())
+
+## Logs stack across the rack in a little pyramid (4, 3, 2, 1, then again).
+func _rack_slot(i: int) -> Transform3D:
+	var rows := [4, 3, 2, 1]
+	var k := i % 10
+	var layer := 0
+	while k >= rows[layer]:
+		k -= rows[layer]
+		layer += 1
+	var n: int = rows[layer]
+	var z := (k - (n - 1) / 2.0) * 0.32
+	var y := 0.1 + layer * 0.27 + int(i / 10) * 1.1
+	return Transform3D(Basis(Vector3.UP, randf_range(-0.05, 0.05)) * Basis(Vector3.UP, PI / 2) * Basis(Vector3.UP, -PI / 2), Vector3(0, y, z))

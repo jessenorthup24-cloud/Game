@@ -868,8 +868,12 @@ func toast(text: String, icon := "", image_path := "", silent := false) -> void:
 	h.add_child(l)
 	p.add_child(h)
 	_toasts.add_child(p)
+	# keep at most three: queue_free() doesn't remove a node straight away, so detach the old ones
+	# first (looping on the child count while they were still attached never ended and ate memory)
 	while _toasts.get_child_count() > 3:
-		_toasts.get_child(0).queue_free()
+		var old := _toasts.get_child(0)
+		_toasts.remove_child(old)
+		old.queue_free()
 	if image_path == "" and not silent:
 		UIKit.play("toast")
 	UIKit.pop_in(p, 0.0, 0.8)

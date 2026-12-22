@@ -1,0 +1,3 @@
+Blasters and foam dart (blaster-*.glb, bullet-foam-tip.glb, Textures/colormap.png):
+  Blaster Kit 2.1 by Kenney (www.kenney.nl), CC0 1.0 (public domain).
+axe.glb: from the "Weapons FREE" low-poly pack supplied by the project owner (texture downsized).

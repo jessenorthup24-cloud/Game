@@ -321,3 +321,87 @@ static func animal(kind: String) -> Node3D:
 			root.set_meta("size", Vector3(0.4, 0.7, 0.5))
 	_no_shadow_details(bodyn)
 	return root
+
+# ------------------------------------------------------------------ wood runs
+const BARK := Color("#8a5a35")
+const BARK_DARK := Color("#6b4426")
+const HEARTWOOD := Color("#e8c48c")
+
+## A tree you're allowed to fell: a trunk under a few chunky canopy tiers, with a bright ribbon tied
+## round it (the woodsman's mark). Children: "Pivot" (everything that falls), "Stump", "Ribbon".
+static func chop_tree(kind := "pine") -> Node3D:
+	var root := Node3D.new()
+	var pivot := Node3D.new()
+	pivot.name = "Pivot"
+	root.add_child(pivot)
+	var h := randf_range(3.6, 4.6)
+	cyl(pivot, 0.2, 0.27, h * 0.55, Vector3(0, 0.35 + h * 0.275, 0), BARK, Vector3.ZERO, 8)
+	if kind == "round":
+		var leaf: Color = [Color("#5aa548"), Color("#6bb252"), Color("#4f9a4a")][randi() % 3]
+		ball(pivot, 1.25, Vector3(0, h * 0.72, 0), leaf, Vector3(1.0, 0.9, 1.0))
+		ball(pivot, 0.85, Vector3(0.55, h * 0.82, 0.3), leaf.lightened(0.08))
+		ball(pivot, 0.8, Vector3(-0.5, h * 0.62, -0.35), leaf.darkened(0.06))
+	else:
+		var leaf: Color = [Color("#3f8f5a"), Color("#4a9a62"), Color("#367f52")][randi() % 3]
+		for i in 3:
+			var r := 1.35 - i * 0.33
+			cyl(pivot, 0.05, r, 1.3, Vector3(0, h * 0.45 + i * 0.75, 0), leaf.lightened(i * 0.05), Vector3.ZERO, 8)
+	var stump := cyl(root, 0.24, 0.28, 0.35, Vector3(0, 0.175, 0), BARK_DARK, Vector3.ZERO, 8)
+	stump.name = "Stump"
+	cyl(stump, 0.2, 0.2, 0.02, Vector3(0, 0.176, 0), HEARTWOOD, Vector3.ZERO, 8)
+	var ribbon := cyl(pivot, 0.235, 0.235, 0.14, Vector3(0, 1.25, 0), Color("#ffc145"), Vector3.ZERO, 8)
+	ribbon.name = "Ribbon"
+	box(pivot, Vector3(0.06, 0.3, 0.02), Vector3(0.12, 1.1, 0.23), Color("#ffc145"), Vector3(0, 0, 0.3))   # loose end
+	return root
+
+## One log, lying along X (carryable; meta like item()).
+static func log_item() -> Node3D:
+	var root := Node3D.new()
+	root.set_meta("kind", "log")
+	var len_ := randf_range(0.85, 1.0)
+	var r := randf_range(0.14, 0.17)
+	cyl(root, r, r, len_, Vector3(0, r, 0), BARK, Vector3(0, 0, PI / 2), 8)
+	for sx in [-1.0, 1.0]:
+		cyl(root, r * 0.85, r * 0.85, 0.02, Vector3(sx * len_ * 0.5, r, 0), HEARTWOOD, Vector3(0, 0, PI / 2), 8)
+		cyl(root, r * 0.35, r * 0.35, 0.025, Vector3(sx * len_ * 0.5, r, 0), Color("#c99a5b"), Vector3(0, 0, PI / 2), 6)
+	root.set_meta("size", Vector3(len_, r * 2.0, r * 2.0))
+	root.set_meta("heavy", false)
+	_no_shadow_details(root)
+	return root
+
+## A woodpile rack by the giver's door: logs lie across it along X.
+static func log_rack() -> Node3D:
+	var root := Node3D.new()
+	for x in [-0.42, 0.42]:
+		box(root, Vector3(0.1, 0.1, 1.5), Vector3(x, 0.05, 0), WOOD_DARK)
+		for z in [-0.75, 0.75]:
+			box(root, Vector3(0.09, 1.0, 0.09), Vector3(x, 0.5, z), WOOD_DARK)
+	box(root, Vector3(1.0, 0.06, 0.12), Vector3(0, 1.0, -0.75), WOOD)
+	box(root, Vector3(1.0, 0.06, 0.12), Vector3(0, 1.0, 0.75), WOOD)
+	root.set_meta("top", 0.1)
+	return root
+
+## Wood chips flying off the trunk.
+static func chips(parent: Node, pos: Vector3, dir: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.amount = 14
+	p.lifetime = 0.7
+	p.explosiveness = 1.0
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.07, 0.03, 0.05)
+	p.mesh = bm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = HEARTWOOD
+	bm.material = mat
+	p.direction = dir + Vector3.UP * 0.6
+	p.spread = 45.0
+	p.initial_velocity_min = 2.5
+	p.initial_velocity_max = 4.5
+	p.gravity = Vector3(0, -12, 0)
+	p.angular_velocity_min = -720
+	p.angular_velocity_max = 720
+	parent.add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	parent.get_tree().create_timer(1.2).timeout.connect(p.queue_free)

@@ -23,7 +23,8 @@ func _ready() -> void:
 		print("[foot] dialog: ", str(text).left(70), " ", choices)
 		cb.call(0))       # accept / ok
 
-const KINDS := ["stock_shop", "post_sort", "market_produce", "hen_roundup", "mail_round"]
+var _plush_id := ""
+const KINDS := ["stock_shop", "post_sort", "market_produce", "hen_roundup", "mail_round", "square_firewood", "defend_square"]
 var _which := 0
 var _stuck_t := 0.0
 var _last_pos := Vector3.ZERO
@@ -66,7 +67,7 @@ func _physics_process(delta: float) -> void:
 					if _which < KINDS.size() and OS.get_environment("ERRAND") == "":
 						_phase = "find"
 					else:
-						_phase = "back"
+						_phase = "plush"
 					_t = 0.0
 				elif _t > 3.0:
 					_end("errand did not start")
@@ -75,6 +76,8 @@ func _physics_process(delta: float) -> void:
 				walker.autopilot = Callable()
 				return
 			_goal = errands.goal_point()
+			if errands.active.kind == "defend":     # hold the porch and let the blaster work
+				_goal = (errands.active.job as DefendJob).home + (errands.active.along as Vector3) * 2.5
 			walker.autopilot = _walk_to
 			# the test walks in straight lines: hop over anything that blocks it
 			if walker.global_position.distance_to(_last_pos) < 0.05 and _goal != null:
@@ -85,8 +88,25 @@ func _physics_process(delta: float) -> void:
 			else:
 				_stuck_t = 0.0
 			_last_pos = walker.global_position
-			if _t > 200.0:
+			if _t > 240.0:
 				_end("errand stuck: %d / %d, at %s" % [errands.active.count, errands.active.total, walker.global_position.snapped(Vector3(0.1, 0.1, 0.1))])
+		"plush":
+			walker.autopilot = Callable()
+			if _plush_id == "":
+				var left: Array = plush.remaining()
+				print("[foot] plushies placed in open districts: ", left.size())
+				if left.size() < 8:
+					_end("too few plushies placed: %d" % left.size())
+					return
+				_plush_id = left[0]
+				walker.global_position = (plush.spot_of(_plush_id) as Vector3) + Vector3(0.8, 0.3, 0)
+			elif _t > 1.0:
+				if not Game.plushies.has(_plush_id):
+					_end("plush %s not picked up" % _plush_id)
+					return
+				print("[foot] found plush ", _plush_id, " (", Game.plushies.size(), " total)")
+				_phase = "back"
+				_t = 0.0
 		"back":
 			walker.autopilot = Callable()
 			call_vehicle()

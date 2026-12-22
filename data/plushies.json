@@ -1,0 +1,252 @@
+[
+ {
+  "id": "devil",
+  "name": "Little Devil",
+  "district": "works"
+ },
+ {
+  "id": "cucumber",
+  "name": "Cucumber",
+  "district": "farms"
+ },
+ {
+  "id": "bananabird",
+  "name": "Banana Bird",
+  "district": "airfield"
+ },
+ {
+  "id": "egg",
+  "name": "Egg Buddy",
+  "district": "square"
+ },
+ {
+  "id": "ghost",
+  "name": "Ghost",
+  "district": "harbor"
+ },
+ {
+  "id": "clown",
+  "name": "Clown",
+  "district": "square"
+ },
+ {
+  "id": "triceratops",
+  "name": "Triceratops",
+  "district": "works"
+ },
+ {
+  "id": "dumpling",
+  "name": "Dumpling",
+  "district": "square"
+ },
+ {
+  "id": "carrot",
+  "name": "Carrot",
+  "district": "farms"
+ },
+ {
+  "id": "polar_bear",
+  "name": "Polar Bear",
+  "district": "works"
+ },
+ {
+  "id": "dragon_red",
+  "name": "Red Dragon",
+  "district": "airfield"
+ },
+ {
+  "id": "star",
+  "name": "Star",
+  "district": "airfield"
+ },
+ {
+  "id": "owl",
+  "name": "Owl",
+  "district": "farms"
+ },
+ {
+  "id": "elephant",
+  "name": "Elephant",
+  "district": "airfield"
+ },
+ {
+  "id": "raccoon",
+  "name": "Raccoon",
+  "district": "works"
+ },
+ {
+  "id": "dragon_green",
+  "name": "Green Dragon",
+  "district": "airfield"
+ },
+ {
+  "id": "copybar",
+  "name": "Capybara",
+  "district": "square"
+ },
+ {
+  "id": "cloud_2",
+  "name": "Cloud",
+  "district": "airfield"
+ },
+ {
+  "id": "bear_2",
+  "name": "Bear",
+  "district": "works"
+ },
+ {
+  "id": "chicken",
+  "name": "Chicken",
+  "district": "farms"
+ },
+ {
+  "id": "bunny_2",
+  "name": "Bunny",
+  "district": "airfield"
+ },
+ {
+  "id": "elephant_purple",
+  "name": "Purple Elephant",
+  "district": "square"
+ },
+ {
+  "id": "rooster",
+  "name": "Rooster",
+  "district": "farms"
+ },
+ {
+  "id": "marshmallow_man",
+  "name": "Marshmallow Pal",
+  "district": "works"
+ },
+ {
+  "id": "monster_frog",
+  "name": "Monster Frog",
+  "district": "works"
+ },
+ {
+  "id": "turtle",
+  "name": "Turtle",
+  "district": "harbor"
+ },
+ {
+  "id": "fish",
+  "name": "Fish",
+  "district": "harbor"
+ },
+ {
+  "id": "bull",
+  "name": "Bull",
+  "district": "farms"
+ },
+ {
+  "id": "mouse_2",
+  "name": "Mouse",
+  "district": "works"
+ },
+ {
+  "id": "croasan",
+  "name": "Croissant",
+  "district": "square"
+ },
+ {
+  "id": "cookie_2",
+  "name": "Cookie",
+  "district": "square"
+ },
+ {
+  "id": "giraffe",
+  "name": "Giraffe",
+  "district": "harbor"
+ },
+ {
+  "id": "ham",
+  "name": "Ham",
+  "district": "square"
+ },
+ {
+  "id": "pillow_husky",
+  "name": "Husky Pillow",
+  "district": "works"
+ },
+ {
+  "id": "beet",
+  "name": "Beet",
+  "district": "farms"
+ },
+ {
+  "id": "pillow_dog",
+  "name": "Doggy Pillow",
+  "district": "airfield"
+ },
+ {
+  "id": "duck_2",
+  "name": "Duck",
+  "district": "harbor"
+ },
+ {
+  "id": "platypus",
+  "name": "Platypus",
+  "district": "harbor"
+ },
+ {
+  "id": "cabbage",
+  "name": "Cabbage",
+  "district": "farms"
+ },
+ {
+  "id": "pony",
+  "name": "Pony",
+  "district": "farms"
+ },
+ {
+  "id": "sandwich",
+  "name": "Sandwich",
+  "district": "square"
+ },
+ {
+  "id": "pumpkin",
+  "name": "Pumpkin",
+  "district": "farms"
+ },
+ {
+  "id": "seal_pup",
+  "name": "Seal Pup",
+  "district": "harbor"
+ },
+ {
+  "id": "duckling_2",
+  "name": "Duckling",
+  "district": "harbor"
+ },
+ {
+  "id": "beaver",
+  "name": "Beaver",
+  "district": "harbor"
+ },
+ {
+  "id": "bunny_3",
+  "name": "Spotty Bunny",
+  "district": "square"
+ },
+ {
+  "id": "doggy",
+  "name": "Doggy",
+  "district": "harbor"
+ },
+ {
+  "id": "frog_2",
+  "name": "Frog",
+  "district": "works"
+ },
+ {
+  "id": "panda",
+  "name": "Panda",
+  "district": "airfield"
+ },
+ {
+  "id": "alien_green_2",
+  "name": "Little Alien",
+  "district": "airfield"
+ }
+]

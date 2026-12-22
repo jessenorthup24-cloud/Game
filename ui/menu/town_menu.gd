@@ -218,7 +218,7 @@ func show_tab(tab: String, instant := false) -> void:
 			UIKit.punch(b.find_child("Icon", true, false), 0.25)
 	for row in TABS:
 		if row[0] == tab:
-			_title.text = {"town": "Town Projects", "garage": "Garage", "album": "Sticker Album", "wishes": "Town Wishes", "settings": "Settings"}[tab]
+			_title.text = {"town": "Town Projects", "garage": "Garage", "album": "Album", "wishes": "Town Wishes", "settings": "Settings"}[tab]
 	var page := _page(tab)
 	for k in _pages:
 		if k != tab:

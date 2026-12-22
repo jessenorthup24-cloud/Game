@@ -66,6 +66,8 @@ func _build_pages() -> Array:
 			"body": "Glowing pins around town are jobs. Drive into one, tap Accept, then follow the arrow. Every job pays coins and Town Spirit (the stars that fill your level bar)."},
 		{"icon": "user", "title": "Hop out and help on foot",
 			"body": "Stop and tap Get out, then drag anywhere to walk (drag far to sprint). Anyone with a ! over their head has an errand: load a truck, stack a delivery, round up runaway hens, or walk a post round. Beat the clock for a tip. Tap Get in near your ride, or Call car if you wandered off."},
+		{"icon": "heart", "title": "Axes, blasters and Squishies",
+			"body": "Some neighbors lend you their axe to fell a few trees for firewood, or their foam blaster to keep zombies off the doorstep (it aims and fires by itself). And 50 Squishies are hiding behind houses and under trees: listen for a squeak, then squish them in the Album."},
 		{"icon": "home", "title": "Spend coins to restore the town",
 			"body": "Tap Town at the bottom left and restore a project, like the Wishing Fountain. Each one brings part of Sunnyside back to life and gives you more Town Spirit. Your family's old mansion on Harbor Road gets rebuilt there too, one stage at a time."},
 		{"icon": "star", "title": "Grow your Town Level",

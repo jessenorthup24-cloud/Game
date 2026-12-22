@@ -62,14 +62,16 @@ static func make(seed_ := -1, scale_ := 1.0, district := "", stem := "") -> Citi
 	c.name = "Bean"
 	var ps: PackedScene = _cache.get(stem)
 	if ps == null:
-		ps = load(DIR + stem + ".glb")
+		ps = load((ZOMBIE_DIR if stem.begins_with("zombie") else DIR) + stem + ".glb")
 		_cache[stem] = ps
 	if ps:
 		var model: Node3D = ps.instantiate()
 		model.rotation.y = PI          # glTF faces +Z; the game's forward is -Z (like the bean's eyes)
 		model.scale = Vector3.ONE * MODEL_SCALE
 		c.add_child(model)
-		if not NO_RETINT.has(stem):
+		if stem.begins_with("zombie"):
+			_tint_zombie(model, rng.randi() % ZOMBIE_TONES.size())
+		elif not NO_RETINT.has(stem):
 			_tint_skin(model, rng.randi() % SKIN_TONES.size())
 		var aps := model.find_children("*", "AnimationPlayer", true, false)
 		if aps.size() > 0:
@@ -78,6 +80,93 @@ static func make(seed_ := -1, scale_ := 1.0, district := "", stem := "") -> Citi
 	return c
 
 static var _eye_mat: StandardMaterial3D
+const ZOMBIE_DIR := "res://assets/zombies/"
+## Storybook zombies: minty, sage and lilac skin rather than rotten (it's a cozy town).
+const ZOMBIE_TONES := [Color("#9ed98a"), Color("#b5d99c"), Color("#8cc7a8"), Color("#c3b5e3")]
+static var _zombie_mats := {}
+
+static func _tint_zombie(model: Node, tone: int) -> void:
+	_tint_skin(model, 0)       # sets up the ink eyes
+	if not _zombie_mats.has(tone):
+		var mats := {}
+		var skin := StandardMaterial3D.new()
+		skin.albedo_color = ZOMBIE_TONES[tone]
+		skin.roughness = 0.7
+		skin.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mats["Skin"] = skin
+		for pair in [["Clothes", Color("#7c6fb0")], ["DarkClothes", Color("#4d4673")], ["Pants", Color("#8a7a5c")],
+				["Guts", Color("#e0707a")], ["Brain", Color("#f2a1b5")], ["Bones", Color("#f1e6cf")], ["Hair", Color("#5b5f3e")]]:
+			var m := StandardMaterial3D.new()
+			m.albedo_color = pair[1]
+			m.roughness = 0.8
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mats[pair[0]] = m
+		_zombie_mats[tone] = mats
+	var pal: Dictionary = _zombie_mats[tone]
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		if mesh == null:
+			continue
+		for i in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(i)
+			if mat and pal.has(mat.resource_name):
+				(mi as MeshInstance3D).set_surface_override_material(i, pal[mat.resource_name])
+
+## The player's character (casual2_male) also carries SwordSlash, Shoot_OneHanded, Punch and
+## RecieveHit, merged in from the zombie file (same rig) by scripts/merge_anims.py.
+## Play a one-off animation (locomotion resumes after). Returns its duration in seconds.
+func play_once(name: String, speed := 1.0, max_len := -1.0) -> float:
+	var n := name
+	if anim == null:
+		return 0.0
+	if not anim.has_animation(n):
+		return 0.0
+	anim.play(n, 0.08)
+	anim.speed_scale = speed
+	var l := anim.get_animation(n).length / maxf(speed, 0.01)
+	_one_shot = l if max_len < 0.0 else minf(l, max_len)
+	return _one_shot
+
+## Hold `pose` (an animation name) frozen at `at` (0..1) while standing; "" lets go.
+var hold_pose := ""
+var hold_at := 0.5
+
+## Put a tool in the right hand (axe, blaster). Returns the attachment (free it to let go).
+## A tool that rides at the hand but always points where the character faces (blasters: the
+## shooting pose's wrist angle would otherwise tilt the barrel).
+var _aim_tool: Node3D
+var _aim_hand: Node3D
+
+func attach_to_hand(tool: Node3D, bone := "Fist.R", follow_aim := false) -> BoneAttachment3D:
+	var sks := find_children("*", "Skeleton3D", true, false)
+	if sks.is_empty():
+		return null
+	var sk: Skeleton3D = sks[0]
+	var ba := BoneAttachment3D.new()
+	ba.bone_name = bone
+	sk.add_child(ba)
+	ba.add_child(tool)
+	if follow_aim:
+		tool.top_level = true
+		_aim_tool = tool
+		_aim_hand = ba
+		_place_aim_tool()
+		return ba
+	# the rig is in centimetre-ish units under two scales: undo them so the tool is built in metres
+	var s := sk.global_basis.get_scale().x
+	if s > 0.0001:
+		tool.scale = Vector3.ONE / s
+	return ba
+
+func _place_aim_tool() -> void:
+	if _aim_tool == null or not is_instance_valid(_aim_tool) or not is_instance_valid(_aim_hand):
+		_aim_tool = null
+		return
+	var fwd := -global_basis.z
+	fwd.y = 0.0
+	if fwd.length() < 0.01:
+		return
+	_aim_tool.global_transform = Transform3D(Basis.looking_at(fwd.normalized(), Vector3.UP), _aim_hand.global_position)
 
 static func _tint_skin(model: Node, tone: int) -> void:
 	if _eye_mat == null:
@@ -240,6 +329,8 @@ func set_ride_speed(v: float) -> void:
 	_ride_speed = v
 
 func _process(delta: float) -> void:
+	if _aim_tool:
+		_place_aim_tool()
 	if _ride != "":
 		if _ride == "pedal" and _sk and absf(_ride_speed) > 0.2:
 			_pedal = wrapf(_pedal + _ride_speed * delta * 1.6, 0.0, TAU)
@@ -267,6 +358,14 @@ func _process(delta: float) -> void:
 	if _one_shot > 0.0:
 		_one_shot -= delta
 		return
+	if hold_pose != "" and _speed < 0.4:
+		var hp := hold_pose
+		if anim.has_animation(hp):
+			if anim.current_animation != hp:
+				anim.play(hp, 0.0)        # no blend: blends don't advance at speed 0
+			anim.speed_scale = 0.0
+			anim.seek(anim.get_animation(hp).length * hold_at, true)
+			return
 	if vy > 2.0 and anim.has_animation("Jump"):
 		anim.play("Jump", 0.08)
 		anim.speed_scale = 1.6

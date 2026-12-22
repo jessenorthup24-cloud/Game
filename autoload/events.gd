@@ -22,6 +22,7 @@ signal job_completed(job: Dictionary, reward: Dictionary) # reward = {coins:int,
 signal job_cancelled(job: Dictionary)
 
 # --- HUD feeds (emitted by gameplay) ---
+signal plush_found(id: String)
 signal objective_tick(text: String)                         # same objective, new text (timers): no sound or bounce
 signal objective_changed(text: String, icon: String)      # icon = UI icon name ("" = none)
 signal nav_target_changed(target: Variant)                # Vector3 world pos, or null to clear

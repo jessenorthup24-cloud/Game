@@ -15,6 +15,13 @@ var input_enabled := true
 var autopilot: Callable          # tests: returns Vector2 (world x, z) direction * 0..1
 var carrying: Node3D = null      # the errand item in our arms
 var carry_slow := 0.8            # walk speed multiplier while carrying (heavy things are slower)
+## Borrowed gear in the right hand ("" / "axe" / a Gear.BLASTERS id), and something to turn and face
+## while using it (a Vector3, or null to face where we walk).
+var tool_id := ""
+var face_target: Variant = null
+var cam_zoom := 1.0              # the follow camera pulls back for wider activities (defending)
+var shove := Vector3.ZERO        # knockback (a zombie's swat), decays quickly
+var _tool_att: Node3D
 var stick_active := false
 var stick_origin := Vector2.ZERO
 var stick_pos := Vector2.ZERO
@@ -35,6 +42,33 @@ func _ready() -> void:
 	floor_max_angle = deg_to_rad(50.0)
 	avatar = Citizen.make(-1, 1.0, "", "casual2_male")
 	add_child(avatar)
+
+
+func equip(id: String) -> void:
+	if id == tool_id and _tool_att and is_instance_valid(_tool_att):
+		return
+	unequip()
+	tool_id = id
+	if id == "":
+		return
+	_tool_att = avatar.attach_to_hand(Gear.tool_model(id), "Fist.R", id != "axe")
+	avatar.hold_pose = "Shoot_OneHanded" if id != "axe" else ""
+	avatar.hold_at = 0.6
+
+func unequip() -> void:
+	tool_id = ""
+	face_target = null
+	if _tool_att and is_instance_valid(_tool_att):
+		_tool_att.queue_free()
+	_tool_att = null
+	if avatar:
+		avatar.hold_pose = ""
+
+## World position of the held tool's business end (blaster muzzle), for spawning darts.
+func muzzle() -> Vector3:
+	if _tool_att and is_instance_valid(_tool_att):
+		return _tool_att.global_position + forward() * 0.4
+	return global_position + Vector3.UP * 1.2 + forward() * 0.5
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not input_enabled:
@@ -100,15 +134,24 @@ func _physics_process(delta: float) -> void:
 		velocity.y = -0.5
 	else:
 		velocity.y -= GRAVITY * delta
+	velocity += shove
 	move_and_slide()
+	velocity -= shove
+	shove = shove.move_toward(Vector3.ZERO, 24.0 * delta)
 	var flat := Vector2(velocity.x, velocity.z)
 	kmh = flat.length() * 3.6
-	if flat.length() > 0.3:
+	if face_target is Vector3:
+		var to: Vector3 = (face_target as Vector3) - global_position
+		if Vector2(to.x, to.z).length() > 0.05:
+			rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-16.0 * delta))
+	elif flat.length() > 0.3:
 		rotation.y = lerp_angle(rotation.y, atan2(-flat.x, -flat.y), 1.0 - exp(-12.0 * delta))
 	if global_position.y < -8.0:
 		global_position = GP.nearest_road(global_position) + Vector3.UP * 0.5
 	if avatar:
 		avatar.carrying = carrying != null
+		if _tool_att and is_instance_valid(_tool_att):
+			_tool_att.visible = carrying == null      # both hands on the logs
 
 ## Hold an item in front of the chest (child of the walker so it moves with us).
 func hold(item: Node3D) -> void:

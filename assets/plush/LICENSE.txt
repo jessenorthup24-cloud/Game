@@ -1,0 +1,2 @@
+plush.glb: "Plush Toys - Low-Poly Pack 2" supplied by the project owner, split into one node per plush,
+recentred and converted to metres by tools/assets/obj_to_plush_glb.py (atlas downsized to 512 px).
