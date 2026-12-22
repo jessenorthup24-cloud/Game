@@ -26,6 +26,7 @@ signal plush_found(id: String)
 signal objective_tick(text: String)                         # same objective, new text (timers): no sound or bounce
 signal objective_changed(text: String, icon: String)      # icon = UI icon name ("" = none)
 signal nav_target_changed(target: Variant)                # Vector3 world pos, or null to clear
+signal waypoint_changed(target: Variant)                  # the player's own map waypoint (GP.waypoint)
 signal speed_changed(kmh: float)
 signal player_vehicle_spawned(vehicle: Node3D)
 

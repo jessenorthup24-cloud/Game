@@ -42,6 +42,10 @@ func build() -> void:
 	_rng.seed = 7
 	roads = RoadBuilder.new()
 	_build_environment()
+	var amb := Ambience.new()
+	amb.name = "Ambience"
+	amb.setup(self)
+	add_child(amb)
 	_build_terrain()
 	_build_roads()
 	_build_lots()
@@ -203,10 +207,15 @@ func _build_environment() -> void:
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin = 90.0
-	env.fog_depth_end = 420.0
+	env.fog_depth_begin = 70.0
+	env.fog_depth_end = 380.0
+	env.fog_depth_curve = 1.3
 	env.fog_density = 1.0
-	env.fog_sky_affect = 0.25
+	env.fog_sky_affect = 0.3
+	env.fog_aerial_perspective = 0.35      # distant hills pick up the sky colour
+	env.fog_sun_scatter = 0.18             # a warm haze glows where you look toward the sun
+	env.fog_height = 1.2                   # a thin ground mist that thickens at dawn, dusk and night
+	env.fog_height_density = 0.0
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.18
 	env.adjustment_contrast = 1.07
@@ -295,21 +304,25 @@ func _apply_lighting() -> void:
 	if kit_mat:
 		kit_mat.emission_energy_multiplier = 0.25 + night * 1.6 + dusk * 0.3
 	env.glow_intensity = 0.4 + night * 0.4
+	# Atmosphere: hazier and closer at dawn/dusk and at night, crisp at midday; low mist in the
+	# hollows at dawn. The zombie mood (_apply_spooky) builds on top of these.
+	var dawn := clampf(1.0 - absf(t - 0.27) / 0.06, 0.0, 1.0)
+	var haze := maxf(dusk, night * 0.6)
+	env.fog_depth_begin = lerpf(70.0, 38.0, haze)
+	env.fog_depth_end = lerpf(380.0, 240.0, haze)
+	env.fog_height_density = dawn * 0.05 + night * 0.02
+	env.fog_sun_scatter = 0.12 + dusk * 0.35
+	sun.shadow_blur = lerpf(1.5, 2.6, dusk)          # long low-sun shadows go soft
+	env.glow_bloom = 0.04 + dusk * 0.06
 	if spooky > 0.0:
 		_apply_spooky()
 
 ## 0..1: the zombie-event mood (DefendJob eases it in and out): thick low fog, a sickly green glow
 ## over the sun, sky and shadows.
 var spooky := 0.0
-var _fog_base := Vector2.ZERO
 func set_spooky(v: float) -> void:
-	if _fog_base == Vector2.ZERO:
-		_fog_base = Vector2(env.fog_depth_begin, env.fog_depth_end)
 	spooky = clampf(v, 0.0, 1.0)
 	_apply_lighting()
-	if spooky <= 0.0:
-		env.fog_depth_begin = _fog_base.x
-		env.fog_depth_end = _fog_base.y
 
 func _apply_spooky() -> void:
 	var g := spooky
@@ -321,8 +334,10 @@ func _apply_spooky() -> void:
 	sky_mat.sky_top_color = sky_mat.sky_top_color.lerp(Color(0.2, 0.32, 0.25), g)
 	sky_mat.sky_horizon_color = sky_mat.sky_horizon_color.lerp(Color(0.5, 0.75, 0.5), g)
 	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
-	env.fog_depth_begin = lerpf(_fog_base.x, 16.0, g)
-	env.fog_depth_end = lerpf(_fog_base.y, 110.0, g)
+	env.fog_depth_begin = lerpf(env.fog_depth_begin, 16.0, g)
+	env.fog_depth_end = lerpf(env.fog_depth_end, 110.0, g)
+	env.fog_height_density = lerpf(env.fog_height_density, 0.08, g)
+	env.fog_sun_scatter = lerpf(env.fog_sun_scatter, 0.0, g)
 	env.glow_intensity = lerpf(env.glow_intensity, 0.9, g)
 
 # =====================================================================

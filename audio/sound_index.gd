@@ -236,4 +236,6 @@ const SOUNDS := {
 	"zombie_poof": "res://assets/audio/action/zombie_poof.ogg",
 	"zombie_rise": "res://assets/audio/action/zombie_rise.ogg",
 	"plush_squeak": "res://assets/audio/action/plush_squeak.ogg",
+	"bush_rustle": "res://assets/audio/action/bush_rustle.ogg",
+	"wood_snap": "res://assets/audio/action/wood_snap.ogg",
 }

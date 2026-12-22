@@ -23,6 +23,7 @@ var errands: Node
 var mansion: Node
 
 func _ready() -> void:
+	add_to_group("main")
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_spawn_town()
 	player = PlayerVehicle.new()
@@ -56,6 +57,10 @@ func _ready() -> void:
 	pickups.name = "Pickups"
 	add_child(pickups)
 	pickups.setup(player, cam)
+	var smash := Breakables.new()
+	smash.name = "Breakables"
+	add_child(smash)
+	smash.setup(player, town.decor if town and "decor" in town else null)
 	plush = PlushHunt.new()
 	plush.name = "PlushHunt"
 	add_child(plush)

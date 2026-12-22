@@ -119,7 +119,7 @@ func _clear_line(from: Vector3, to: Vector3) -> bool:
 	var space := get_viewport().world_3d.direct_space_state if get_viewport() else null
 	if space == null:
 		return true
-	var q := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 0.8, to + Vector3.UP * 0.8, GP.LAYER_WORLD)
+	var q := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 0.8, to + Vector3.UP * 0.8, GP.LAYER_WORLD | GP.LAYER_PROPS)
 	var hit := space.intersect_ray(q)
 	return hit.is_empty() or GP.flat_dist(hit.position, to) < 3.0
 
@@ -191,7 +191,7 @@ func _spawn_zombie() -> void:
 	at += Vector3(randf_range(-1.5, 1.5), 0, randf_range(-1.5, 1.5))
 	var body := CharacterBody3D.new()
 	body.collision_layer = 0
-	body.collision_mask = GP.LAYER_WORLD
+	body.collision_mask = GP.LAYER_WORLD | GP.LAYER_PROPS
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.32

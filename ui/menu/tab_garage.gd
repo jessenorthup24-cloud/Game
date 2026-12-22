@@ -20,7 +20,7 @@ func refresh() -> void:
 		list.add_child(section("Showroom", "New rides unlock as the town grows."))
 		list.add_child(_grid(shop))
 	if special.size() > 0:
-		list.add_child(section("Sticker Rewards", "Complete a district's sticker set to win these."))
+		list.add_child(section("Stamp Rewards", "Fill a district's stamp page to win these."))
 		list.add_child(_grid(special))
 	stagger()
 
@@ -121,7 +121,7 @@ func _card(v: Dictionary) -> Control:
 		b.click_sound = "confirm"
 		b.pressed.connect(_on_drive.bind(v.id))
 	elif special:
-		b = UIKit.button("Sticker prize", "SoftButton", "collection-book", 96)
+		b = UIKit.button("Stamp prize", "SoftButton", "collection-book", 96)
 		b.add_theme_font_size_override("font_size", 28)
 		b.pressed.connect(func() -> void:
 			if menu:

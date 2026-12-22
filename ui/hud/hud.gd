@@ -23,6 +23,8 @@ var _level_label: Label
 var _xp_bar: ProgressBar
 var _level_pill: PanelContainer
 var _minimap: HudMinimap
+var _obj_target: Variant = null      # where the current job / errand wants you
+var _wp_check := 0.0
 var _objective: PanelContainer
 var _obj_icon: TextureRect
 var _obj_label: Label
@@ -426,8 +428,9 @@ func _connect() -> void:
 		if _objective.visible and text != "":
 			_obj_label.text = text)
 	Events.nav_target_changed.connect(func(t: Variant) -> void:
-		_nav.target = t
-		_minimap.nav_target = t)
+		_obj_target = t
+		_apply_nav())
+	Events.waypoint_changed.connect(func(_t: Variant) -> void: _apply_nav())
 	Events.toast.connect(toast)
 	Events.big_moment.connect(big_moment)
 	Events.job_offer_nearby.connect(_on_offer)
@@ -578,13 +581,21 @@ func _on_restored(id: String) -> void:
 func _on_sticker(id: String) -> void:
 	var row := Game.find_row("collectibles", id)
 	var c := Game.set_count(row.get("set", ""))
-	UIKit.play("sticker")
-	toast("Sticker found: %s  (%d/%d)" % [row.get("name", "Sticker"), c.x, c.y], "", row.get("image", ""))
+	if c.y <= 0:
+		toast("Stamp found: %s" % row.get("name", "Stamp"), "", row.get("image", ""))
+		return
+	CollectReveal.stamp(id, self)          # the Stamp Book pops open and the stamp thumps in
 
 func _on_viewpoint(id: String) -> void:
 	var row := Game.find_row("viewpoints", id)
-	UIKit.play("photo")
-	toast("New postcard: %s" % row.get("name", "Scenic view"), "photo-frame")
+	var photo := ""
+	for p in Game.photos:
+		if str(p).get_file().get_basename() == id:
+			photo = p
+	if row.is_empty():
+		toast("New postcard!", "photo-frame")
+		return
+	CollectReveal.postcard(id, photo, self)   # snapshot shrinks into a photo and slides into the book
 
 func _on_wish(id: String) -> void:
 	var w: Dictionary = Game.wishes_mgr.find(id) if Game.wishes_mgr else {}
@@ -1092,6 +1103,7 @@ func _on_distance(m: float) -> void:
 
 # ---------------------------------------------------------------- districts & music
 func _process(delta: float) -> void:
+	_check_waypoint(delta)
 	# Director QA: keep the tutorial hint clear of the job offer card.
 	if _hint.visible:
 		var vsz := get_viewport().get_visible_rect().size
@@ -1351,3 +1363,20 @@ func _dialog_pick(i: int) -> void:
 	_dlg_cb = Callable()
 	if cb.is_valid():
 		cb.call(i)
+
+## Objective directions win; otherwise the player's own waypoint from the big map.
+func _apply_nav() -> void:
+	var t: Variant = _obj_target if _obj_target != null else GP.waypoint
+	_nav.target = t
+	_minimap.nav_target = t
+	_minimap.waypoint = GP.waypoint
+
+func _check_waypoint(delta: float) -> void:
+	_wp_check -= delta
+	if _wp_check > 0.0 or not (GP.waypoint is Vector3) or _player == null or not is_instance_valid(_player):
+		return
+	_wp_check = 0.5
+	if GP.flat_dist(GP.waypoint, GP.actor_pos(_player)) < 14.0:
+		var what := GP.waypoint_label
+		GP.set_waypoint(null, "")
+		toast("You've arrived%s" % ((" at " + what) if what != "" else "") , "quest-marker")

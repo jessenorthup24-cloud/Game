@@ -43,7 +43,7 @@ func _fill() -> void:
 				list[i] = nw
 		else:
 			# saves from v1.0.x baked "1 hidden stickers" style text into the wish
-			old["text"] = str(old.get("text", "")).replace(" 1 hidden stickers", " 1 hidden sticker").replace(" 1 gold star jobs", " 1 gold star job")
+			old["text"] = str(old.get("text", "")).replace(" 1 hidden stickers", " 1 hidden sticker").replace(" 1 gold star jobs", " 1 gold star job").replace(" hidden sticker", " hidden stamp")
 	var guard := 0
 	while list.size() < ACTIVE_COUNT and guard < 20:
 		guard += 1

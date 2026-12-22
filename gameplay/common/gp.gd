@@ -5,6 +5,14 @@ extends RefCounted
 ## The node the player is "in": the vehicle, or the walker while on foot (main.gd sets these).
 static var actor: Node3D = null
 static var on_foot := false
+## A spot you picked on the big map (MapView). The HUD arrow / minimap point at it whenever no
+## job or errand is giving directions; cleared when you get there.
+static var waypoint: Variant = null
+static var waypoint_label := ""
+static func set_waypoint(p: Variant, label := "") -> void:
+	waypoint = p
+	waypoint_label = label
+	Events.waypoint_changed.emit(p)
 
 static func actor_pos(fallback: Node3D) -> Vector3:
 	if actor != null and is_instance_valid(actor):
@@ -14,6 +22,7 @@ static func actor_pos(fallback: Node3D) -> Vector3:
 const LAYER_WORLD := 1        # static town geometry (Agent A default)
 const LAYER_PLAYER := 2
 const LAYER_TRAFFIC := 4
+const LAYER_PROPS := 8         # fences etc.: stop people on foot, but cars smash through (Breakables)
 
 const ICON_DIR := "res://gameplay/art/icons/"
 const ICON_SEARCH := [

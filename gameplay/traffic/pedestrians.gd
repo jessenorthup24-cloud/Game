@@ -134,7 +134,7 @@ func _clear_walk(a: Vector3, b: Vector3) -> Array:
 	cap.radius = 0.38
 	cap.height = 1.5
 	q.shape = cap
-	q.collision_mask = GP.LAYER_WORLD | GP.LAYER_PLAYER | GP.LAYER_TRAFFIC
+	q.collision_mask = GP.LAYER_WORLD | GP.LAYER_PLAYER | GP.LAYER_TRAFFIC | GP.LAYER_PROPS
 	q.transform = Transform3D(Basis(), a + Vector3.UP * 0.95)
 	if not space.intersect_shape(q, 1).is_empty():
 		return []

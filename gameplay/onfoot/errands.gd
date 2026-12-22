@@ -263,7 +263,7 @@ func _is_free(base: Vector3, half: Vector3, yaw := 0.0) -> bool:
 	var bx := BoxShape3D.new()
 	bx.size = half * 2.0
 	q.shape = bx
-	q.collision_mask = GP.LAYER_WORLD | GP.LAYER_TRAFFIC
+	q.collision_mask = GP.LAYER_WORLD | GP.LAYER_TRAFFIC | GP.LAYER_PROPS
 	q.transform = Transform3D(Basis(Vector3.UP, yaw), base + Vector3.UP * (half.y + 0.3))
 	return space.intersect_shape(q, 1).is_empty()
 
@@ -573,14 +573,22 @@ func _setup_deliver() -> bool:
 		var road := GP.nearest_road(p)
 		var out := Vector3(road.x - p.x, 0, road.z - p.z)
 		out = out.normalized() if out.length() > 0.3 else Vector3.FORWARD
-		var mb_pos := p + out * 0.4 + Vector3(out.z, 0, -out.x) * 1.3
+		# on the pavement / front-yard side of the kerb, never in the road
+		var mb_pos := p + Vector3(out.z, 0, -out.x) * 1.3
+		for k in 12:
+			if _off_road(mb_pos, 1.6):
+				break
+			mb_pos -= out * 0.5
 		var mb := ErrandProps.mailbox()
 		add_child(mb)
 		mb.global_position = mb_pos
 		mb.rotation.y = atan2(out.x, out.z)            # door faces the street
 		var ring := Markers.ring(1.4, Markers.COL_CORAL, "", true)
 		add_child(ring)
-		ring.global_position = mb_pos + out * 0.9 + Vector3.UP * 0.04
+		var ring_pos := mb_pos + out * 0.9
+		if not _off_road(ring_pos, 0.3):
+			ring_pos = mb_pos - out * 0.9           # stand on the yard side if the pavement is narrow
+		ring.global_position = ring_pos + Vector3.UP * 0.04
 		active.props.append_array([mb, ring])
 		active.stops.append({"pos": ring.global_position, "box": mb, "ring": ring, "done": false})
 		route += GP.flat_dist(prev, mb_pos)

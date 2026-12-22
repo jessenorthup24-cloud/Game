@@ -274,8 +274,18 @@ func _drive(c: Dictionary, delta: float) -> void:
 		return
 	var want_yaw := atan2(-to.x, -to.z)
 	var yaw_err := wrapf(want_yaw - n.rotation.y, -PI, PI)
-	var turn_slow := clampf(1.0 - absf(yaw_err) * 0.8, 0.35, 1.0)
+	# target right behind us (a U-turn at a dead end): commit to one turning direction, or the
+	# error flips between +PI and -PI every frame and the car drives off the wrong way for good
+	if absf(yaw_err) > 2.4:
+		if not c.has("uturn"):
+			c.uturn = signf(yaw_err) if absf(yaw_err) < 3.0 else -1.0
+		yaw_err = absf(yaw_err) * float(c.uturn)
+	else:
+		c.erase("uturn")
+	var turn_slow := clampf(1.0 - absf(yaw_err) * 0.8, 0.22, 1.0)
 	var desired: float = c.desired * turn_slow
+	if absf(yaw_err) > 1.3:
+		desired = minf(desired, 2.2)        # sharp turn or U-turn: crawl round it instead of looping off
 	if c.get("dodging", false):
 		desired = minf(desired, 4.5)        # ease off while pulling out round something
 	if desired < 0.3:
@@ -283,7 +293,7 @@ func _drive(c: Dictionary, delta: float) -> void:
 	else:
 		c.blocked = maxf(0.0, c.blocked - delta * 2.0)
 	c.speed = move_toward(c.speed, desired, (6.0 if desired < c.speed else 2.5) * delta)
-	var turn_rate := 2.2
+	var turn_rate := 2.2 if absf(yaw_err) < 1.3 else 3.2
 	n.rotation.y += clampf(yaw_err, -turn_rate * delta, turn_rate * delta) * clampf(c.speed / 2.0, 0.0, 1.0)
 	if c.speed < 0.5 and absf(yaw_err) > 0.2:
 		n.rotation.y += clampf(yaw_err, -0.8 * delta, 0.8 * delta)

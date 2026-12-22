@@ -161,6 +161,7 @@ func _build_scene() -> void:
 	var s := maxf(_aabb.size.x, maxf(_aabb.size.y, _aabb.size.z))
 	_mat.set_shader_parameter("centre", _aabb.get_center())
 	_mat.set_shader_parameter("radius", s * 0.22)
+	_build_box(w, s)
 	_cam = Camera3D.new()
 	_cam.fov = 30.0
 	w.add_child(_cam)
@@ -286,3 +287,52 @@ func _process(delta: float) -> void:
 
 func _close() -> void:
 	queue_free()
+
+## An open cardboard box the Squishy sits in, like it just arrived in the post: kraft walls, the
+## front flap folded down, the top flaps sprung open, a strip of tape and a little label.
+func _build_box(parent: Node3D, s: float) -> void:
+	var c := _aabb.get_center()
+	var w := maxf(_aabb.size.x, s * 0.8) * 1.45
+	var h := _aabb.size.y * 0.95
+	var d := maxf(_aabb.size.z, s * 0.6) * 1.35
+	var kraft := Color("#c99a5b")
+	var inner := Color("#b5844a")
+	var y0 := _aabb.position.y
+	var root := Node3D.new()
+	root.position = Vector3(c.x, y0, c.z - d * 0.12)
+	parent.add_child(root)
+	var t := s * 0.025
+	ErrandProps.box(root, Vector3(w, t, d), Vector3(0, -t * 0.5, 0), inner)                               # floor
+	ErrandProps.box(root, Vector3(w, h, t), Vector3(0, h * 0.5, -d * 0.5), inner)                         # back wall
+	for sx in [-1.0, 1.0]:
+		ErrandProps.box(root, Vector3(t, h, d), Vector3(sx * w * 0.5, h * 0.5, 0), kraft)                # sides
+		var flap := Node3D.new()
+		flap.position = Vector3(sx * w * 0.5, h, 0)
+		flap.rotation.z = sx * -0.5
+		root.add_child(flap)
+		ErrandProps.box(flap, Vector3(w * 0.45, t, d), Vector3(sx * w * 0.225, 0, 0), kraft)
+	var back_flap := Node3D.new()
+	back_flap.position = Vector3(0, h, -d * 0.5)
+	back_flap.rotation.x = -0.35
+	root.add_child(back_flap)
+	ErrandProps.box(back_flap, Vector3(w, t, d * 0.45), Vector3(0, 0, -d * 0.225), kraft)
+	var front := Node3D.new()                                                                              # front flap folded down
+	front.position = Vector3(0, 0, d * 0.5)
+	front.rotation.x = 1.35
+	root.add_child(front)
+	ErrandProps.box(front, Vector3(w, h * 0.45, t), Vector3(0, h * 0.225, 0), kraft)
+	ErrandProps.box(root, Vector3(w * 0.2, h + t, t * 1.4), Vector3(0, h * 0.5, -d * 0.5 + t), Color("#f1dfb8"))   # tape
+	var label := ErrandProps.box(root, Vector3(w * 0.34, h * 0.2, t * 1.2), Vector3(w * 0.27, h * 0.72, -d * 0.5 + t * 1.1), Color("#fffaf0"))
+	var txt := Label3D.new()
+	txt.text = "FRAGILE\nsquishy inside"
+	txt.font_size = 64
+	txt.pixel_size = s * 0.00075
+	txt.modulate = Color("#e63946")
+	txt.outline_size = 0
+	txt.position = Vector3(0, 0, t)
+	label.add_child(txt)
+	# straw-ish packing shreds on the floor
+	for i in 26:
+		var a := randf() * TAU
+		var rr := randf_range(0.2, 0.48)
+		ErrandProps.box(root, Vector3(s * 0.08, t * 0.6, s * 0.012), Vector3(cos(a) * w * rr, t * 0.4 + randf() * t, sin(a) * d * rr * 0.8), Color("#e8d29a"), Vector3(0, randf() * TAU, randf_range(-0.2, 0.2)))

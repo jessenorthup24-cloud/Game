@@ -8,6 +8,7 @@ const RADIUS_M := 75.0
 
 var player: Node3D
 var nav_target: Variant = null
+var waypoint: Variant = null          # your map waypoint (drawn as a pin even while a job leads)
 var _map_tex: Texture2D
 var _map_rect := Rect2(-250, -250, 500, 500)
 var _town: Node
@@ -19,7 +20,8 @@ var _yaw := 0.0
 var _t := 0.0
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_STOP     # tap to open the big map
+	gui_input.connect(_on_tap)
 	custom_minimum_size = Vector2(212, 212)
 	_mask = Control.new()
 	_mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
@@ -126,6 +128,8 @@ func _draw_overlay() -> void:
 			_marker(n.global_position, col, n.get_meta("minimap_icon", ""), false)
 	if nav_target is Vector3:
 		_marker(nav_target, UIKit.CORAL, "", true, true)
+	if waypoint is Vector3 and waypoint != nav_target:
+		_marker(waypoint, Color("#ffc145"), "", true, false)
 	# north tick
 	var n_dir := Vector2(0, -1).rotated(_yaw)
 	var np := c + n_dir * (r - 2)
@@ -168,3 +172,16 @@ func _marker(pos: Vector3, col: Color, icon_name: String, clamp_edge: bool, puls
 		var tex := UIKit.icon(icon_name, "solid")
 		if tex:
 			_overlay.draw_texture_rect(tex, Rect2(lp - Vector2(9, 9), Vector2(18, 18)), false)
+
+func _on_tap(e: InputEvent) -> void:
+	var up: bool = (e is InputEventScreenTouch and not e.pressed) or (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed)
+	if not up:
+		return
+	accept_event()
+	if get_tree().get_first_node_in_group("map_view") != null:
+		return
+	var main := get_tree().get_first_node_in_group("main")
+	if main == null:
+		main = get_tree().current_scene
+	UIKit.play("open")
+	MapView.open(main)

@@ -22,6 +22,7 @@ var face_target: Variant = null
 var cam_zoom := 1.0              # the follow camera pulls back for wider activities (defending)
 var cam_lead := Vector3.ZERO     # look this way a bit (towards the zombies), m/s-ish like velocity
 var shove := Vector3.ZERO        # knockback (a zombie's swat), decays quickly
+var _dust_t := 0.0
 var _tool_att: Node3D
 var stick_active := false
 var stick_origin := Vector2.ZERO
@@ -31,7 +32,7 @@ var kmh := 0.0
 
 func _ready() -> void:
 	collision_layer = GP.LAYER_PLAYER
-	collision_mask = GP.LAYER_WORLD | GP.LAYER_TRAFFIC | GP.LAYER_PLAYER   # incl. your own parked car
+	collision_mask = GP.LAYER_WORLD | GP.LAYER_TRAFFIC | GP.LAYER_PLAYER | GP.LAYER_PROPS   # incl. your own parked car
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.32
@@ -142,6 +143,13 @@ func _physics_process(delta: float) -> void:
 	shove = shove.move_toward(Vector3.ZERO, 24.0 * delta)
 	var flat := Vector2(velocity.x, velocity.z)
 	kmh = flat.length() * 3.6
+	# little puffs of dust kicked up by running feet
+	_dust_t -= delta
+	if is_on_floor() and flat.length() > 3.6 and _dust_t <= 0.0:
+		_dust_t = 0.2
+		var back := Vector3(-flat.x, 0, -flat.y).normalized()
+		var side := Vector3(-back.z, 0, back.x) * (0.12 if randf() < 0.5 else -0.12)
+		VehicleFX.poof(get_parent(), global_position + back * 0.25 + side + Vector3.UP * 0.08, Color(0.86, 0.8, 0.7, 0.55), 0.22, 4)
 	if face_target is Vector3:
 		var to: Vector3 = (face_target as Vector3) - global_position
 		if Vector2(to.x, to.z).length() > 0.05:

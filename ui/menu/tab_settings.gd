@@ -156,7 +156,7 @@ func _reset() -> Control:
 						refresh()))
 	v.add_child(b)
 	if _reset_armed:
-		v.add_child(UIKit.label("This erases your coins, garage, restorations and stickers.", "Small", HORIZONTAL_ALIGNMENT_CENTER, true))
+		v.add_child(UIKit.label("This erases your coins, garage, restorations and stamps.", "Small", HORIZONTAL_ALIGNMENT_CENTER, true))
 	return v
 
 func _credits() -> Control:

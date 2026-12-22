@@ -99,12 +99,27 @@ func _find_wheels(root: Node3D) -> void:
 		if w is MeshInstance3D:
 			mis.append(w)
 		mis.append_array(w.find_children("*", "MeshInstance3D", true, false))
+		# the hub: where the wheel's geometry actually is, in the wheel node's own space. Some packs put
+		# the node origin off-centre, and spinning about the origin made those wheels wobble.
+		var hub := Vector3.ZERO
+		var have := false
+		var box := AABB()
 		for m in mis:
 			if m.mesh:
-				var a: AABB = m.mesh.get_aabb()
-				r = maxf(a.size.y, a.size.z) * 0.5 * w.scale.y
-				break
-		wheels.append({"node": w, "base": w.transform, "front": front, "radius": maxf(r, 0.12)})
+				var a: AABB = _rel_xform(m, w) * m.mesh.get_aabb() if m != w else m.mesh.get_aabb()
+				box = a if not have else box.merge(a)
+				have = true
+		if have:
+			hub = box.get_center()
+			r = maxf(box.size.y, box.size.z) * 0.5 * w.scale.y
+		# the axle and the steering axis, expressed in the wheel's parent space (some models have
+		# rotated intermediate nodes; spinning about the parent's X there made the wheels wobble)
+		var pb := Basis.IDENTITY
+		if w.get_parent() is Node3D:
+			pb = _rel_xform(w.get_parent() as Node3D, self).basis.orthonormalized()
+		var axle := (pb.inverse() * Vector3.RIGHT).normalized()
+		var up := (pb.inverse() * Vector3.UP).normalized()
+		wheels.append({"node": w, "base": w.transform, "front": front, "radius": maxf(r, 0.12), "hub": hub, "axle": axle, "up": up})
 		zs.append(_rel_xform(w, self).origin.z)
 	if zs.size() >= 2:
 		wheel_base = absf(zs.max() - zs.min())
@@ -207,17 +222,23 @@ func _apply_lights(blink := false) -> void:
 
 ## Called by owner every frame.
 func animate(delta: float, speed: float, steer_angle: float) -> void:
-	_spin = wrapf(_spin + speed * delta / 0.36, -TAU * 100.0, TAU * 100.0)
+	# capped: past ~2.5 turns a second detailed rims strobe at 30-60 fps and read as a wobble
+	_spin += clampf(speed / 0.36, -16.0, 16.0) * delta
+	if absf(_spin) > 1.0e6:
+		_spin = 0.0
 	for w in wheels:
 		var n: Node3D = w.node
 		if not is_instance_valid(n):
 			continue
 		var r: float = w.radius
 		var ang := fmod(_spin * 0.36 / r, TAU)
-		var b: Basis = Basis(Vector3.RIGHT, -ang) * w.base.basis
+		var rot := Basis(w.axle as Vector3, -ang)
 		if w.front:
-			b = Basis(Vector3.UP, steer_angle) * b
-		n.transform = Transform3D(b, w.base.origin)
+			rot = Basis(w.up as Vector3, steer_angle) * rot
+		# spin about the hub (in the parent's space), not about the node's origin
+		var base: Transform3D = w.base
+		var c: Vector3 = base * (w.hub as Vector3)
+		n.transform = Transform3D(rot, c - rot * c) * base
 	if _hazard:
 		_hazard_t += delta
 		_apply_lights(fmod(_hazard_t, 0.8) < 0.4)

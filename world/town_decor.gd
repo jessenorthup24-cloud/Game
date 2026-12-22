@@ -141,6 +141,29 @@ func batch(item: String, pos: Vector3, yaw := 0.0, scale := 1.0, shadow := true,
 	if not mm_batches.has(key):
 		mm_batches[key] = []
 	mm_batches[key].append(Transform3D(Basis(Vector3.UP, yaw + PI).scaled(Vector3.ONE * scale), pos))
+	var kind := _break_kind(item)
+	if kind != "":
+		_break_pending.append([key, mm_batches[key].size() - 1, pos, kind, yaw])
+
+## Small things a car can smash through (Breakables): bushes, flowers, fences, mailboxes.
+var _break_pending: Array = []
+var fence_bodies := {}           # _pk(pos) -> StaticBody3D of a field-fence section
+static func _pk(p: Vector3) -> Vector2i:
+	return Vector2i(roundi(p.x * 10.0), roundi(p.z * 10.0))
+var breakables: Array = []       # {mmi, idx, xf, pos, kind, yaw, broken}
+const YARD_FENCE := "Vung19_Item_008"
+const FIELD_FENCE := "Vung20_Item_084"
+const YARD_MAILBOX := "Vung01_Item_153"
+func _break_kind(item: String) -> String:
+	if BUSHES.has(item):
+		return "bush"
+	if FLOWERS.has(item):
+		return "flowers"
+	if item == YARD_FENCE or item == FIELD_FENCE:
+		return "fence"
+	if item == YARD_MAILBOX:
+		return "mailbox"
+	return ""
 
 func _flush_multimeshes() -> void:
 	var node := Node3D.new(); node.name = "Batches"; root.add_child(node)
@@ -151,19 +174,31 @@ func _flush_multimeshes() -> void:
 		if mesh == null:
 			continue
 		var chunks := {}
-		for xf in mm_batches[key]:
-			var ck := Vector2i(floori((xf as Transform3D).origin.x / 120.0), floori((xf as Transform3D).origin.z / 120.0))
+		var where := {}           # original index -> [chunk key, index in chunk]
+		var list: Array = mm_batches[key]
+		for oi in list.size():
+			var xf: Transform3D = list[oi]
+			var ck := Vector2i(floori(xf.origin.x / 120.0), floori(xf.origin.z / 120.0))
 			if not chunks.has(ck):
 				chunks[ck] = []
+			where[oi] = [ck, chunks[ck].size()]
 			chunks[ck].append(xf)
+		var mmis := {}
 		for ck in chunks:
 			var mmi := P.multimesh(mesh, chunks[ck], parts[1] == "true")
+			mmis[ck] = mmi
 			var vis := float(parts[2])
 			if vis > 0.0:
 				mmi.visibility_range_end = vis + 60.0
 				mmi.visibility_range_end_margin = 10.0
 				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			node.add_child(mmi)
+		for bp in _break_pending:
+			if bp[0] != key:
+				continue
+			var w: Array = where[bp[1]]
+			breakables.append({"mmi": mmis[w[0]], "idx": w[1], "xf": list[bp[1]], "pos": bp[2], "kind": bp[3], "yaw": bp[4], "broken": false,
+				"body": fence_bodies.get(_pk(bp[2]))})
 
 func fit_scale(item: String, w: float, d: float, lo := 0.6, hi := 1.6) -> float:
 	var s := P.size(item)
@@ -839,26 +874,21 @@ func _fence_line(item: String, a: Vector2, b: Vector2) -> void:
 	var dir := (b - a).normalized()
 	var yaw := 0.0 if absf(dir.x) > 0.5 else PI / 2
 	var n := int(a.distance_to(b) / 2.2)
-	var run_start := -1
-	for i in n + 1:
-		var ok := i < n
-		if ok:
-			var c := a + dir * (i * 2.2 + 1.1)
-			for q in [c - dir * 1.1, c, c + dir * 1.1]:
-				if town.roads.distance_to_road(q) < FENCE_GAP or _in_lot(q, 1.0):
-					ok = false
-			if ok:
-				batch(item, Vector3(c.x, 0, c.y), yaw, 1.0, true, 90)
-		if ok and run_start < 0:
-			run_start = i
-		elif not ok and run_start >= 0:
-			var s := a + dir * (run_start * 2.2)
-			var e := a + dir * (i * 2.2)
-			var mid := (s + e) * 0.5
-			var length := s.distance_to(e)
-			var size := Vector3(length, 1.2, 0.25) if yaw == 0.0 else Vector3(0.25, 1.2, length)
-			_box_body(statics, size, Vector3(mid.x, 0.6, mid.y))
-			run_start = -1
+	for i in n:
+		var c := a + dir * (i * 2.2 + 1.1)
+		var ok := true
+		for q in [c - dir * 1.1, c, c + dir * 1.1]:
+			if town.roads.distance_to_road(q) < FENCE_GAP or _in_lot(q, 1.0):
+				ok = false
+		if not ok:
+			continue
+		var at := Vector3(c.x, 0, c.y)
+		batch(item, at, yaw, 1.0, true, 90)
+		# a section blocks people on foot; vehicles smash through it (Breakables)
+		var size := Vector3(2.2, 1.2, 0.25) if yaw == 0.0 else Vector3(0.25, 1.2, 2.2)
+		var body := _box_body(statics, size, at + Vector3.UP * 0.6)
+		body.collision_layer = GP.LAYER_PROPS
+		fence_bodies[_pk(at)] = body
 
 ## One fenced field of `crop` filling rect r (already clear of roads and lots).
 func _field(r: Rect2, crop: String, soil: Material) -> void:

@@ -9,7 +9,7 @@ func refresh() -> void:
 	list.add_child(_switcher())
 	if mode == "stickers":
 		var total := Game.table("collectibles").size()
-		list.add_child(UIKit.label("%d of %d stickers found. Look in alleys, on beaches and behind buildings!" % [Game.collectibles.size(), total], "Small", HORIZONTAL_ALIGNMENT_LEFT, true))
+		list.add_child(UIKit.label("%d of %d stamps found. Look in alleys, on beaches and behind buildings!" % [Game.collectibles.size(), total], "Small", HORIZONTAL_ALIGNMENT_LEFT, true))
 		for d in Game.table("districts"):
 			list.add_child(_sticker_set(d))
 	elif mode == "plushies":
@@ -23,7 +23,7 @@ func refresh() -> void:
 
 func _switcher() -> Control:
 	var h := UIKit.hbox(12)
-	for m in [["stickers", "Stickers", "collection-book"], ["plushies", "Squishies", "heart"], ["postcards", "Postcards", "photo-frame"]]:
+	for m in [["stickers", "Stamps", "collection-book"], ["plushies", "Squishies", "heart"], ["postcards", "Postcards", "photo-frame"]]:
 		var b := UIKit.button(m[1], "PrimaryButton" if mode == m[0] else "SoftButton", m[2], 92)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.click_sound = "tap"

@@ -578,6 +578,7 @@ func _enter_stage(i: int) -> void:
 	var st: Dictionary = _stages[i]
 	active.stage_text = st.text
 	active.target = st.pos
+	_clear_parked(st.pos)
 	var col: Color = TYPES[active.type].col
 	if st.kind == "gate":
 		for k in range(i, mini(i + 2, _stages.size())):
@@ -1183,3 +1184,34 @@ func _update_tow(delta: float) -> void:
 	car.rotation.x = lerpf(car.rotation.x, 0.09, k)        # front lifted onto the tow hook
 	if vm:
 		vm.animate(delta, player.speed, 0.0)
+
+## A kerbside parked car sitting on (or right in front of) a stage target would leave you nudging
+## its bumper forever: tow it away while the job needs the spot, and bring it back later once you're
+## well clear.
+var _towed: Array = []
+func _clear_parked(at: Vector3) -> void:
+	var town := get_tree().get_first_node_in_group("town")
+	if town == null:
+		return
+	var parked := town.find_child("ParkedCars", true, false)
+	if parked == null:
+		return
+	var me := GP.actor_pos(null)
+	for n in _towed.duplicate():
+		if is_instance_valid(n) and GP.flat_dist((n as Node3D).global_position, me) > 45.0 and GP.flat_dist((n as Node3D).global_position, at) > 9.0:
+			(n as Node3D).visible = true
+			if n is CollisionObject3D:
+				(n as CollisionObject3D).collision_layer = GP.LAYER_WORLD
+			elif n.has_meta("half"):
+				n.add_to_group("road_obstacle")
+			_towed.erase(n)
+	for c in parked.get_children():
+		var n3 := c as Node3D
+		if n3 == null or not n3.visible or GP.flat_dist(n3.global_position, at) > 8.0:
+			continue
+		n3.visible = false
+		if n3 is CollisionObject3D:
+			(n3 as CollisionObject3D).collision_layer = 0
+		if n3.is_in_group("road_obstacle"):
+			n3.remove_from_group("road_obstacle")
+		_towed.append(n3)

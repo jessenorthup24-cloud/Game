@@ -340,7 +340,7 @@ func _grant_set_reward(set_id: String) -> void:
 	if veh != "" and not find_row("vehicles", veh).is_empty():
 		unlock_vehicle(veh)
 		sub += "  -  %s joins your garage!" % find_row("vehicles", veh).get("name", veh)
-	Events.big_moment.emit("%s sticker set complete!" % d.get("name", set_id.capitalize()), sub, "collection-book")
+	Events.big_moment.emit("%s stamp page complete!" % d.get("name", set_id.capitalize()), sub, "collection-book")
 
 func find_viewpoint(id: String) -> void:
 	if viewpoints.has(id):

@@ -74,7 +74,7 @@ func _build_pages() -> Array:
 			"body": "Town Spirit raises your Town Level. New levels open new districts: %s, %s, %s and %s. They also put new vehicles in the Garage, and new vehicles unlock new kinds of jobs." % [
 				dn.call("harbor", 3, "Seaside Harbor"), dn.call("farms", 6, "Clover Farms"), dn.call("works", 9, "Ironworks Quarry"), dn.call("airfield", 12, "Skyfield Airfield")]},
 		{"icon": "", "title": "That's the whole loop", "loop": true,
-			"body": "Extras along the way: Wishes are bonus goals worth coins, and hidden stickers and scenic viewpoints fill your Album. No timers and no way to fail, so take it easy."},
+			"body": "Extras along the way: Wishes are bonus goals worth coins, and hidden stamps and scenic viewpoints fill your Album. No timers and no way to fail, so take it easy."},
 	]
 
 func _build_card() -> void:

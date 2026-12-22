@@ -61,7 +61,7 @@
  },
  {
   "type": "sticker",
-  "text": "Find {n} hidden sticker{s}",
+  "text": "Find {n} hidden stamp{s}",
   "goal": [
    1,
    2

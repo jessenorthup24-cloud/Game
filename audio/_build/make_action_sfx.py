@@ -76,4 +76,13 @@ for f0, d in [(1250, 0.12), (1500, 0.16)]:
     v = (np.sin(ph) + 0.35 * np.sin(2 * ph) + 0.2 * np.sign(np.sin(ph))) * np.sin(np.pi * tt / d) ** 0.6
     sq.append(v); sq.append(np.zeros(int(SR * 0.05)))
 save("plush_squeak", bp(np.concatenate(sq), 500, 6000), 0.6)
+# bush / hedge smashed: leafy rustle with a twig snap
+d = 0.55
+save("bush_rustle", mix(bp(noise(d), 1500, 7000) * env(int(SR * d), 0.01, None, 5) * 0.8,
+                        bp(noise(0.04), 800, 3000) * 0.7))
+# wooden fence / post snapping
+d = 0.35
+save("wood_snap", mix(np.sin(2 * np.pi * 260 * t(d)) * env(int(SR * d), 0.001, None, 18),
+                      bp(noise(d), 900, 4500) * env(int(SR * d), 0.001, None, 10) * 0.9,
+                      np.sin(2 * np.pi * 130 * t(d)) * env(int(SR * d), 0.002, None, 9) * 0.6))
 print("ok")
