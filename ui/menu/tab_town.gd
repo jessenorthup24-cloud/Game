@@ -6,6 +6,8 @@ func refresh() -> void:
 	if Game.tutorial_step == 6:   # HUD T_RESTORE: first project
 		list.add_child(_tutorial_card())
 	list.add_child(_summary())
+	list.add_child(section("Your Mansion"))
+	list.add_child(_mansion_card())
 	for d in Game.table("districts"):
 		list.add_child(_district(d))
 	stagger()
@@ -163,3 +165,63 @@ func _tutorial_card() -> Control:
 	t.tween_property(p, "modulate", Color(1.08, 1.08, 1.08), 0.6)
 	t.tween_property(p, "modulate", Color.WHITE, 0.6)
 	return p
+
+## The family mansion on Harbor Road: one card with progress and the next stage to build.
+func _mansion_card() -> Control:
+	var p := UIKit.panel("Card")
+	var v := UIKit.vbox(10)
+	var top := UIKit.hbox(16)
+	top.add_child(UIKit.icon_rect("home", 88, "color"))
+	var tv := UIKit.vbox(4)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var built := Game.mansion_stage
+	var total := Game.mansion_total()
+	var n := Game.mansion_next()
+	var title := UIKit.label("Grandpa's old estate on Harbor Road" if built == 0 else ("Finished! Welcome home." if n.is_empty() else "%d of %d stages built" % [built, total]), "Subheading", HORIZONTAL_ALIGNMENT_LEFT, true)
+	tv.add_child(title)
+	var pb := ProgressBar.new()
+	pb.max_value = total
+	pb.value = built
+	pb.show_percentage = false
+	pb.custom_minimum_size = Vector2(0, 20)
+	tv.add_child(pb)
+	top.add_child(tv)
+	v.add_child(top)
+	if not n.is_empty():
+		var desc := UIKit.label("Next: %s. %s" % [n.get("name", ""), n.get("description", "")], "Small", HORIZONTAL_ALIGNMENT_LEFT, true)
+		v.add_child(desc)
+		var bh := UIKit.hbox(12)
+		var need := int(n.get("level", 1))
+		var cost := int(n.get("cost", 0))
+		if Game.level < need:
+			var lock := UIKit.chip("lock", "Builders arrive at Town Level %d" % need, "Chip", 34)
+			lock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bh.add_child(lock)
+		else:
+			var afford := Game.can_afford(cost)
+			var b := UIKit.button("Build  %s" % UIKit.fmt(cost), "GoldButton" if afford else "SoftButton", "coin", 96)
+			b.add_theme_font_size_override("font_size", 32)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.click_sound = "confirm" if afford else "error"
+			b.pressed.connect(_on_build_mansion)
+			bh.add_child(b)
+			bh.add_child(UIKit.chip("star", "+%d XP" % int(n.get("xp", 0)), "Chip", 34))
+		v.add_child(bh)
+	p.add_child(v)
+	return p
+
+func _on_build_mansion() -> void:
+	var n := Game.mansion_next()
+	var cost := int(n.get("cost", 0))
+	if not Game.can_afford(cost):
+		Events.toast.emit("You need %s more coins for the %s." % [UIKit.fmt(cost - Game.coins), str(n.get("name", "")).to_lower()], "coin")
+		_shake_coins()
+		return
+	var go := func() -> void:
+		var why := Game.build_mansion_stage()
+		if why == "":
+			Events.big_moment.emit(str(n.get("name", "Mansion")) + "!", str(n.get("description", "")), "home")
+	if menu and menu.has_method("close_then"):
+		menu.close_then(go)
+	else:
+		go.call()

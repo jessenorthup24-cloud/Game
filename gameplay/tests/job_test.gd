@@ -10,6 +10,8 @@ var _route := PackedVector3Array()
 var _route_t := 0.0
 var _done := false
 var _stuck_t := 0.0
+var _moved_t := 0.0
+var _moved_from := Vector3.ZERO
 var _recover_t := 0.0
 var _recover_steer := 1.0
 
@@ -83,7 +85,15 @@ func _ap(delta: float) -> Dictionary:
 	if _recover_t > 0.0:
 		_recover_t -= delta
 		return {"throttle": 0.0, "steer": _recover_steer, "reverse": true}
-	if player.kmh < 3.0 and player.throttle > 0.5:
+	# "stuck" = pushing but not getting anywhere (a car nosed into a parked car jitters at 2-6 km/h)
+	_moved_t += delta
+	if _moved_t > 2.5:
+		var gone := GP.flat_dist(player.global_position, _moved_from)
+		_moved_from = player.global_position
+		_moved_t = 0.0
+		if gone < 2.5 and player.throttle > 0.5:
+			_stuck_t = 99.0
+	if (player.kmh < 3.0 and player.throttle > 0.5) or _stuck_t > 50.0:
 		_stuck_t += delta
 		if _stuck_t > 1.5:
 			_stuck_t = 0.0

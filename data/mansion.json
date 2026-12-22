@@ -1,0 +1,142 @@
+[
+ {
+  "id": "m01",
+  "node": "02_Foundation",
+  "name": "Foundation & driveway",
+  "description": "Pour the foundation and lay a smooth driveway up from Harbor Road.",
+  "icon": "build-wall",
+  "cost": 1450,
+  "xp": 70,
+  "level": 2
+ },
+ {
+  "id": "m02",
+  "node": "13_Scaffolding",
+  "name": "Scaffolding",
+  "description": "Up go the scaffolds. Hard hats on!",
+  "icon": "repair",
+  "cost": 1800,
+  "xp": 90,
+  "level": 3
+ },
+ {
+  "id": "m03",
+  "node": "14_Ground_Framing",
+  "name": "Ground-floor frame",
+  "description": "Timber frames sketch out the rooms downstairs.",
+  "icon": "wood-log",
+  "cost": 2100,
+  "xp": 100,
+  "level": 5
+ },
+ {
+  "id": "m04",
+  "node": "03_Ground_Structure",
+  "name": "Ground-floor walls",
+  "description": "Solid walls and big windows for the ground floor.",
+  "icon": "build-wall",
+  "cost": 2450,
+  "xp": 120,
+  "level": 6
+ },
+ {
+  "id": "m05",
+  "node": "04_Ground_Facade",
+  "name": "Ground-floor facade",
+  "description": "Stone cladding and a grand front door.",
+  "icon": "home",
+  "cost": 2750,
+  "xp": 130,
+  "level": 8
+ },
+ {
+  "id": "m06",
+  "node": "15_Upper_Framing",
+  "name": "Upstairs frame",
+  "description": "The second storey takes shape.",
+  "icon": "wood-log",
+  "cost": 3100,
+  "xp": 150,
+  "level": 9
+ },
+ {
+  "id": "m07",
+  "node": "05_Upper_Structure",
+  "name": "Upstairs walls",
+  "description": "Bedrooms with a view of the sea.",
+  "icon": "build-wall",
+  "cost": 3400,
+  "xp": 160,
+  "level": 10
+ },
+ {
+  "id": "m08",
+  "node": "06_Upper_Facade",
+  "name": "Upstairs facade",
+  "description": "Balconies, railings and that lovely trim.",
+  "icon": "home",
+  "cost": 3750,
+  "xp": 180,
+  "level": 12
+ },
+ {
+  "id": "m09",
+  "node": "07_Roof",
+  "name": "Roof & skylight",
+  "description": "Roof on, scaffolding down. It's starting to look like home!",
+  "icon": "home",
+  "cost": 4050,
+  "xp": 190,
+  "level": 13
+ },
+ {
+  "id": "m10",
+  "node": "08_Ground_Interiors",
+  "name": "Downstairs rooms",
+  "description": "Sofas, a kitchen island and a fireplace.",
+  "icon": "sofa",
+  "cost": 4400,
+  "xp": 210,
+  "level": 14
+ },
+ {
+  "id": "m11",
+  "node": "09_Upper_Interiors",
+  "name": "Upstairs rooms",
+  "description": "Cosy beds, a reading nook and fluffy rugs.",
+  "icon": "bed",
+  "cost": 4700,
+  "xp": 230,
+  "level": 16
+ },
+ {
+  "id": "m12",
+  "node": "10_Outdoor_Amenities",
+  "name": "Pool & patio",
+  "description": "A sparkling pool and sun loungers. Cannonball!",
+  "icon": "sun",
+  "cost": 5050,
+  "xp": 240,
+  "level": 17
+ },
+ {
+  "id": "m13",
+  "node": "11_Landscape",
+  "name": "Gardens",
+  "description": "Lawns, hedges and flowerbeds all around.",
+  "icon": "lucky-clover",
+  "cost": 5350,
+  "xp": 260,
+  "level": 19
+ },
+ {
+  "id": "m14",
+  "node": "12_Luxury_Details",
+  "name": "Finishing touches",
+  "description": "Lanterns, fountains and a little sparkle everywhere.",
+  "icon": "crown",
+  "cost": 5650,
+  "xp": 270,
+  "level": 20
+ }
+]

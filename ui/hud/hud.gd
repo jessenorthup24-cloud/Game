@@ -206,6 +206,16 @@ func _build_bottom() -> void:
 	_rev_btn.button_down.connect(func() -> void: Input.action_press("reverse"))
 	_rev_btn.button_up.connect(func() -> void: Input.action_release("reverse"))
 	_bottom.add_child(_rev_btn)
+	_foot_btn = _round_button("user", UIKit.PEACH.darkened(0.12), "Get out")
+	_foot_btn.click_sound = "tap"
+	_foot_btn.pressed.connect(_on_foot_btn)
+	_foot_btn.visible = false
+	_bottom.add_child(_foot_btn)
+	_stick = StickRing.new()
+	_stick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stick.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(_stick)
+	_build_dialog()
 	_interact_btn = UIKit.button("Open Garage", "GoldButton", "", 110)
 	_interact_btn.add_theme_font_size_override("font_size", 34)
 	_interact_btn.click_sound = "confirm"
@@ -344,6 +354,19 @@ func _layout() -> void:
 	_menu_btn.position = Vector2(_ins.x + 8, by)
 	_horn_btn.position = Vector2(vs.x - _ins.z - 8 - BOTTOM_BTN, by)
 	_rev_btn.position = Vector2(vs.x - _ins.z - 8 - BOTTOM_BTN * 2 - 20, by)
+	_layout_foot()
+	if _dialog:
+		# a wrapping label needs its width before the card can know its height
+		var w := minf(vs.x - 48, 900)
+		var sb := _dialog.get_theme_stylebox("panel")
+		var pad := sb.get_content_margin(SIDE_LEFT) + sb.get_content_margin(SIDE_RIGHT) if sb else 64.0
+		_dlg_text.custom_minimum_size = Vector2(w - pad, 0)
+		_dlg_text.size = Vector2(w - pad, 0)
+		_dialog.custom_minimum_size = Vector2(w, 0)
+		_dialog.size = Vector2(w, 0)
+		_dialog.size = Vector2(w, _dialog.get_combined_minimum_size().y)
+		_dialog.position = Vector2((vs.x - w) / 2, by - 40 - _dialog.size.y)
+		_dialog.pivot_offset = _dialog.size / 2.0
 	_interact_btn.size = Vector2(0, 0)
 	_interact_btn.custom_minimum_size = Vector2(minf(520, vs.x - 120), 110)
 	_interact_btn.position = Vector2((vs.x - _interact_btn.custom_minimum_size.x) / 2, by - 140)
@@ -405,6 +428,9 @@ func _connect() -> void:
 	Events.big_moment.connect(big_moment)
 	Events.job_offer_nearby.connect(_on_offer)
 	Events.poi_nearby.connect(_on_poi)
+	Events.on_foot_changed.connect(_on_foot_changed)
+	Events.walker_interact_changed.connect(_on_walker_interact)
+	Events.dialog.connect(_on_dialog)
 	Events.request_photo_mode.connect(func(on: bool) -> void: set_hud_hidden(on))
 	Events.player_vehicle_spawned.connect(_on_vehicle_spawned)
 	Events.menu_visibility_changed.connect(func(open: bool) -> void:
@@ -738,6 +764,13 @@ func _on_poi(kind: String, id: String) -> void:
 		"garage":
 			_interact_btn.text = "Open Garage"
 			_interact_btn.icon = UIKit.icon("car", "glyph")
+		"mansion":
+			var n := Game.mansion_next()
+			if n.is_empty():
+				_interact_btn.text = "Your mansion"
+			else:
+				_interact_btn.text = "Mansion: %s  -  %s" % [n.get("name", ""), UIKit.fmt(int(n.get("cost", 0)))]
+			_interact_btn.icon = UIKit.icon("home", "glyph")
 		"restoration":
 			var r := Game.find_row("restorations", id)
 			if Game.is_restored(id):
@@ -769,10 +802,15 @@ func _hide_interact() -> void:
 			_interact_btn.visible = false)
 
 func _on_interact() -> void:
+	if _on_foot and _walk_kind != "" and _interact_kind == "":
+		Events.request_walker_interact.emit()
+		return
 	Events.request_interact.emit(_interact_kind, _interact_id)
 	match _interact_kind:
 		"garage":
 			Events.request_open_menu.emit("garage")
+		"mansion":
+			Events.request_open_menu.emit("town")
 		"restoration":
 			UIKit.restore_project(_interact_id, self)
 
@@ -1050,6 +1088,7 @@ func _process(delta: float) -> void:
 				_tutorial_done()
 	_tutorial_tick(delta)
 	_place_toasts(delta)
+	_tick_foot(delta)
 	_district_timer -= delta
 	if _district_timer <= 0.0:
 		_district_timer = 1.0
@@ -1140,3 +1179,155 @@ class LevelBadge extends Control:
 		var fs := 30 if level < 10 else 26
 		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string(f, c + Vector2(-w / 2, fs * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+
+# =============================================================== on foot
+var _foot_btn: JuicyButton
+var _stick: Control
+var _on_foot := false
+var _walk_kind := ""
+var _dialog: PanelContainer
+var _dlg_name: Label
+var _dlg_text: Label
+var _dlg_choices: HBoxContainer
+var _dlg_cb: Callable
+
+## Floating thumb-stick ring drawn under the thumb while walking.
+class StickRing extends Control:
+	var origin := Vector2.ZERO
+	var knob := Vector2.ZERO
+	var on := false
+	func _draw() -> void:
+		if not on:
+			return
+		draw_circle(origin, 118.0, Color(1, 1, 1, 0.16))
+		draw_arc(origin, 118.0, 0.0, TAU, 64, Color(1, 1, 1, 0.55), 5.0, true)
+		draw_circle(knob, 46.0, Color(1, 1, 1, 0.75))
+
+func _layout_foot() -> void:
+	if _foot_btn == null:
+		return
+	var vs := root.get_viewport_rect().size
+	var by := vs.y - _ins.w - BOTTOM_BTN
+	if _on_foot:
+		_foot_btn.position = Vector2(vs.x - _ins.z - 8 - BOTTOM_BTN, by)     # where Honk sits
+	else:
+		_foot_btn.position = Vector2(vs.x - _ins.z - 8 - BOTTOM_BTN * 3 - 40, by)
+
+func _set_foot_caption(icon_name: String, caption: String) -> void:
+	for c in _foot_btn.get_children():
+		if c is TextureRect:
+			(c as TextureRect).texture = UIKit.icon(icon_name, "solid")
+		elif c is Label:
+			(c as Label).text = caption
+
+func _main() -> Node:
+	return get_parent()
+
+func _on_foot_btn() -> void:
+	if not _on_foot:
+		Events.request_get_out.emit()
+	elif _main().can_get_in():
+		Events.request_get_in.emit()
+	else:
+		Events.request_call_vehicle.emit()
+
+func _on_foot_changed(on: bool) -> void:
+	_on_foot = on
+	_horn_btn.visible = not on
+	_rev_btn.visible = not on
+	if on:
+		_hide_interact()
+		if not Game.has_meta("foot_tip"):
+			Game.set_meta("foot_tip", true)
+			show_hint("Drag anywhere to walk. Look for townsfolk with a ! for errands", "touch-hold", 6.0)
+	_layout_foot()
+
+func _tick_foot(_delta: float) -> void:
+	var m := _main()
+	if m == null or not ("walker" in m):
+		return
+	if _on_foot and m.walker and is_instance_valid(m.walker):
+		var w: PlayerWalker = m.walker
+		var near: bool = m.can_get_in()
+		_set_foot_caption("car" if near else "key", "Get in" if near else "Call car")
+		_foot_btn.visible = near or m.vehicle_distance() > 25.0
+		_stick.on = w.stick_active
+		if w.stick_active:
+			_stick.origin = w.stick_origin
+			var d: Vector2 = w.stick_pos - w.stick_origin
+			_stick.knob = w.stick_origin + d.limit_length(118.0)
+		_stick.queue_redraw()
+	else:
+		_stick.on = false
+		_stick.queue_redraw()
+		var stopped := absf(_player.speed) < 0.6 if _player and is_instance_valid(_player) else false
+		var show: bool = stopped and not _offer.visible and not _menu_open_now()
+		if show != _foot_btn.visible:
+			_foot_btn.visible = show
+			if show:
+				_set_foot_caption("user", "Get out")
+				UIKit.pop_in(_foot_btn, 0.0, 0.8)
+
+func _menu_open_now() -> bool:
+	return get_tree().paused
+
+func _on_walker_interact(kind: String, label: String) -> void:
+	_walk_kind = kind
+	if kind == "":
+		if _interact_kind == "" and _interact_btn.visible:
+			_hide_interact()
+		return
+	_interact_btn.text = label
+	_interact_btn.icon = UIKit.icon("interact-hand", "glyph")
+	_interact_btn.custom_minimum_size.x = minf(root.get_viewport_rect().size.x - 60, 560)
+	_interact_btn.clip_text = true
+	_interact_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_interact_btn.size.x = 0
+	var vs := root.get_viewport_rect().size
+	_interact_btn.position.x = (vs.x - _interact_btn.custom_minimum_size.x) / 2
+	if not _interact_btn.visible:
+		_interact_btn.visible = true
+		UIKit.pop_in(_interact_btn, 0.0, 0.85)
+
+# ---------------------------------------------------------------- dialog card
+func _build_dialog() -> void:
+	_dialog = UIKit.panel("Banner")
+	_dialog.visible = false
+	var v := UIKit.vbox(12)
+	_dlg_name = UIKit.label("", "Caption")
+	_dlg_name.add_theme_color_override("font_color", UIKit.CORAL)
+	v.add_child(_dlg_name)
+	_dlg_text = UIKit.label("", "Body", HORIZONTAL_ALIGNMENT_LEFT, true)
+	_dlg_text.add_theme_font_size_override("font_size", 32)
+	v.add_child(_dlg_text)
+	_dlg_choices = UIKit.hbox(14)
+	v.add_child(_dlg_choices)
+	_dialog.add_child(v)
+	root.add_child(_dialog)
+
+func _on_dialog(speaker: String, text: String, choices: Array, cb: Callable) -> void:
+	_dlg_name.text = speaker.to_upper()
+	_dlg_text.text = text
+	_dlg_cb = cb
+	for c in _dlg_choices.get_children():
+		c.queue_free()
+	for i in choices.size():
+		var b := UIKit.button(str(choices[i]), "PrimaryButton" if i == 0 else "SoftButton", "", 96)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(_dialog_pick.bind(i))
+		_dlg_choices.add_child(b)
+	_dialog.visible = true
+	_hide_hint()     # the hint pill sits where the dialog card opens
+	UIKit.make_shrinkable(_dialog)
+	_layout()
+	UIKit.pop_in(_dialog, 0.0, 0.85)
+	_layout.call_deferred()
+	UIKit.play("toast")
+
+func _dialog_pick(i: int) -> void:
+	_dialog.visible = false
+	var cb := _dlg_cb
+	_dlg_cb = Callable()
+	if cb.is_valid():
+		cb.call(i)

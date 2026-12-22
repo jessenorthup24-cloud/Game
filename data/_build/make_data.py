@@ -27,6 +27,10 @@ districts = [
 # cumulative XP needed for level L (index L-1). Pacing anchors: L3~180 (12 min), L6~800 (45 min),
 # L9~1900 (1.5 h), L12~4100 (2.75 h), L30~17000 (~10-12 h).
 anchors = {1: 0, 2: 90, 3: 240, 4: 430, 5: 690, 6: 1010, 7: 1400, 8: 1840, 9: 2360, 10: 3000, 11: 3800, 12: 4800}
+# v1.1 pacing (~15 h to finish everything incl. the mansion): every threshold x2.2. Simulated with
+# tools/econ_sim.py: Harbor ~15 min, Farms ~1 h, Quarry ~2.3 h, Airfield ~4.3 h, all done ~15 h.
+XP_SCALE = 2.2
+anchors = {k: int(round(v * XP_SCALE / 10.0)) * 10 for k, v in anchors.items()}
 xp = [anchors[i] for i in range(1, 13)]
 inc = xp[-1] - xp[-2]
 for L in range(13, 31):
@@ -34,7 +38,7 @@ for L in range(13, 31):
     xp.append(xp[-1] + int(round(inc / 10.0)) * 10 - (0))
 # rescale levels 13..30 so that L30 = 17000
 base = xp[11]; span = xp[-1] - base
-xp = xp[:12] + [base + int(round((x - base) * (20000 - base) / span / 10.0)) * 10 for x in xp[12:]]
+xp = xp[:12] + [base + int(round((x - base) * (int(20000 * XP_SCALE) - base) / span / 10.0)) * 10 for x in xp[12:]]
 progression = {"xp_per_level": xp, "max_level": 30,
                "notes": "Cumulative Town Spirit needed to reach level i+1. Jobs ~20-60 XP, restorations 30-260 XP, stickers 10, viewpoints 30."}
 
@@ -74,6 +78,8 @@ R = [
 costs = {"square": [120, 160, 220, 300, 380, 480], "harbor": [420, 520, 640, 760, 880, 1000],
          "farms": [700, 820, 950, 1100, 1250, 1400], "works": [1000, 1150, 1300, 1500, 1700, 1900],
          "airfield": [1500, 1800, 2100, 2500, 3000, 4000]}
+COST_SCALE = 1.4     # v1.1 pacing (see XP_SCALE); the first project stays cheap for the tutorial
+costs = {d: [c if (d == "square" and i == 0) else int(round(c * COST_SCALE / 10.0)) * 10 for i, c in enumerate(v)] for d, v in costs.items()}
 xps = {"square": [30, 35, 40, 50, 55, 60], "harbor": [60, 65, 70, 80, 85, 90], "farms": [90, 100, 110, 120, 130, 140],
        "works": [130, 140, 150, 160, 170, 190], "airfield": [170, 180, 200, 210, 230, 260]}
 dist_of = {"square": "square", "harbor": "harbor", "farms": "farms", "works": "works", "air": "airfield"}
@@ -131,3 +137,34 @@ w("collectibles", stickers); w("viewpoints", viewpoints); w("job_types", job_typ
 w("jobs", {t: {"coins_base": 35.0, "coins_per_m": 0.12, "xp_base": 18.0, "xp_per_m": 0.04} for t in ["parcel","taxi","tow","icecream","fire","patrol","bus","farm","haul","cruise"]})
 print("xp:", xp)
 print("restoration total:", sum(r["cost"] for r in restorations))
+
+
+# ---------------------------------------------------------------- mansion (v1.1)
+# Rebuild the old family mansion on Harbor Road in 14 paid stages (assets/mansion, a 15-stage
+# construction kit whose first stage is the bare dirt lot). Costs ramp up; each stage is gated by
+# Town Level so the mansion grows alongside the town. Total 50,000 coins.
+MANSION = [
+ ("02_Foundation", "Foundation & driveway", "Pour the foundation and lay a smooth driveway up from Harbor Road.", "build-wall"),
+ ("13_Scaffolding", "Scaffolding", "Up go the scaffolds. Hard hats on!", "repair"),
+ ("14_Ground_Framing", "Ground-floor frame", "Timber frames sketch out the rooms downstairs.", "wood-log"),
+ ("03_Ground_Structure", "Ground-floor walls", "Solid walls and big windows for the ground floor.", "build-wall"),
+ ("04_Ground_Facade", "Ground-floor facade", "Stone cladding and a grand front door.", "home"),
+ ("15_Upper_Framing", "Upstairs frame", "The second storey takes shape.", "wood-log"),
+ ("05_Upper_Structure", "Upstairs walls", "Bedrooms with a view of the sea.", "build-wall"),
+ ("06_Upper_Facade", "Upstairs facade", "Balconies, railings and that lovely trim.", "home"),
+ ("07_Roof", "Roof & skylight", "Roof on, scaffolding down. It's starting to look like home!", "home"),
+ ("08_Ground_Interiors", "Downstairs rooms", "Sofas, a kitchen island and a fireplace.", "sofa"),
+ ("09_Upper_Interiors", "Upstairs rooms", "Cosy beds, a reading nook and fluffy rugs.", "bed"),
+ ("10_Outdoor_Amenities", "Pool & patio", "A sparkling pool and sun loungers. Cannonball!", "sun"),
+ ("11_Landscape", "Gardens", "Lawns, hedges and flowerbeds all around.", "lucky-clover"),
+ ("12_Luxury_Details", "Finishing touches", "Lanterns, fountains and a little sparkle everywhere.", "crown"),
+]
+MANSION_TOTAL = 50000
+_w = [1.0 + 0.22 * i for i in range(len(MANSION))]
+mansion = [{"id": "m%02d" % (i + 1), "node": node, "name": name, "description": desc, "icon": icon,
+            "cost": int(round(MANSION_TOTAL * _w[i] / sum(_w) / 50.0)) * 50,
+            "xp": int(round(2400 * _w[i] / sum(_w) / 10.0)) * 10,
+            "level": int(round(2 + 18 * i / (len(MANSION) - 1)))}
+           for i, (node, name, desc, icon) in enumerate(MANSION)]
+w("mansion", mansion)
+print("mansion total:", sum(m["cost"] for m in mansion), [(m["cost"], m["level"]) for m in mansion])

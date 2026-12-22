@@ -1,0 +1,137 @@
+extends "res://game/main.gd"
+## On-foot integration test: get out, walk to an errand giver, talk, accept, carry every item to the
+## drop zone, finish, walk back and get in. Prints [foot] lines; ends with "[foot] ALL OK" or "FAILED".
+##   godot --headless --path . --fixed-fps 60 res://gameplay/tests/OnFootTest.tscn
+
+var _f := 0
+var _phase := "start"
+var _t := 0.0
+var _goal: Variant = null
+var _log_t := 0.0
+var _coins0 := 0
+var _fail := ""
+var _dialogs := 0
+
+func _ready() -> void:
+	Game.persist = false
+	Game.seen_howto = true
+	Game.tutorial_step = 99
+	GP.debug_all_districts = false
+	super._ready()
+	Events.dialog.connect(func(_s, text, choices, cb):
+		_dialogs += 1
+		print("[foot] dialog: ", str(text).left(70), " ", choices)
+		cb.call(0))       # accept / ok
+
+func _physics_process(delta: float) -> void:
+	_f += 1
+	_t += delta
+	match _phase:
+		"start":
+			if _f == 30:
+				get_out()
+				if walker == null:
+					_end("could not get out")
+					return
+				print("[foot] got out at ", walker.global_position.snapped(Vector3(0.1, 0.1, 0.1)))
+				_phase = "find"
+				_t = 0.0
+		"find":
+			if errands.givers.is_empty():
+				if _t > 15.0:
+					_end("no errand givers spawned")
+				return
+			# pick the nearest giver, teleport near it (the walk itself is tested by the carrying below)
+			var best = null
+			var bd := INF
+			for id in errands.givers:
+				var d: float = GP.flat_dist(errands.givers[id].pos, walker.global_position)
+				if d < bd:
+					bd = d
+					best = id
+			var g: Dictionary = errands.givers[best]
+			print("[foot] giver ", g.tpl.giver, " (", g.tpl.id, ") at ", (g.pos as Vector3).snapped(Vector3(0.1, 0.1, 0.1)))
+			walker.global_position = g.pos + Vector3(1.6, 0.2, 0)
+			_phase = "talk"
+			_t = 0.0
+		"talk":
+			if _t > 0.5:
+				Events.request_walker_interact.emit()
+				_phase = "carry"
+				_t = 0.0
+				_coins0 = Game.coins
+		"carry":
+			if errands.active.is_empty():
+				if _dialogs >= 2:
+					print("[foot] errand complete, coins +", Game.coins - _coins0)
+					_phase = "back"
+					_t = 0.0
+				elif _t > 3.0:
+					_end("errand did not start")
+				return
+			_goal = errands.active.target if walker.carrying else errands._nearest_item()
+			walker.autopilot = _walk_to
+			if _t > 150.0:
+				_end("errand stuck: %d / %d, at %s" % [errands.active.count, errands.active.total, walker.global_position.snapped(Vector3(0.1, 0.1, 0.1))])
+		"back":
+			walker.autopilot = Callable()
+			call_vehicle()
+			_goal = null
+			_phase = "getin"
+			_t = 0.0
+		"getin":
+			if _t > 0.3:
+				walker.global_position = player.global_position + Vector3(2.0, 0.2, 0)
+			if _t > 0.6:
+				get_in()
+				if walker != null:
+					_end("could not get back in")
+				else:
+					print("[foot] back in the vehicle; on_foot=", GP.on_foot)
+					_end("")
+	_log_t -= delta
+	if _log_t <= 0.0 and walker and _phase == "carry":
+		_log_t = 2.0
+		print("[foot] t=%.0f at %s carrying=%s goal=%s done=%d/%d" % [_t, walker.global_position.snapped(Vector3(0.1, 0.1, 0.1)), walker.carrying != null, str(_goal), errands.active.get("count", 0), errands.active.get("total", 0)])
+
+func _walk_to(_d: float) -> Vector2:
+	if _goal == null:
+		return Vector2.ZERO
+	var to: Vector3 = _goal - walker.global_position
+	to.y = 0
+	if to.length() < 0.3:
+		return Vector2.ZERO
+	var v := Vector2(to.x, to.z).normalized()
+	return v * (1.0 if to.length() > 4.0 else 0.6)
+
+func _end(why: String) -> void:
+	if why == "":
+		why = _mansion_check()
+	print("[foot] ALL OK" if why == "" else "[foot] FAILED " + why)
+	get_tree().quit()
+
+## Mansion: gates, spending, stage count, and the house becoming solid once the walls go up.
+func _mansion_check() -> String:
+	Game.mansion_stage = 0
+	Game.level = 1
+	Game.coins = 0
+	if Game.build_mansion_stage() != "coins" and Game.build_mansion_stage() != "level":
+		return "mansion built with no coins"
+	Game.level = 30
+	Game.coins = 999999
+	var spent := 0
+	for i in Game.mansion_total():
+		var c := int(Game.mansion_next().get("cost", 0))
+		var r := Game.build_mansion_stage()
+		if r != "":
+			return "mansion stage %d: %s" % [i, r]
+		spent += c
+	if Game.build_mansion_stage() != "done":
+		return "mansion should be done"
+	if 999999 - Game.coins != spent:
+		return "mansion spend mismatch"
+	mansion._apply(1 + Game.mansion_stage)
+	if mansion._house_body == null:
+		return "finished mansion has no collision"
+	print("[foot] mansion built %d stages for %d coins" % [Game.mansion_total(), spent])
+	return ""

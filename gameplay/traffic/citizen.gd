@@ -44,6 +44,8 @@ var _sk: Skeleton3D
 var _base := {}               # bone index -> pose rotation of the frozen sit pose
 var _pedal := 0.0
 var _ride_speed := 0.0
+## Holding something in both arms: walk/run with the carry cycles, stand in the carry pose.
+var carrying := false
 
 static func make(seed_ := -1, scale_ := 1.0, district := "", stem := "") -> Citizen:
 	var rng := RandomNumberGenerator.new()
@@ -112,6 +114,13 @@ func _ready() -> void:
 	if anim.has_animation("Idle"):
 		anim.play("Idle")
 		anim.seek(randf() * anim.current_animation_length, true)   # don't breathe in sync
+
+## Bend down to pick something up / put it down.
+func pick_up_anim() -> void:
+	if anim and anim.has_animation("PickUp"):
+		anim.play("PickUp", 0.1)
+		anim.speed_scale = 1.6
+		_one_shot = minf(anim.get_animation("PickUp").length / 1.6, 0.7)
 
 ## Little celebration (honked at, served ice cream, dropped off).
 func cheer() -> void:
@@ -265,6 +274,18 @@ func _process(delta: float) -> void:
 		return
 	var want := "Idle"
 	var sc := 1.0
+	if carrying and anim.has_animation("Walk_Carry"):
+		if _speed > 3.2 and anim.has_animation("Run_Carry"):
+			want = "Run_Carry"; sc = clampf(_speed / 4.5, 0.7, 1.4)
+		elif _speed > 0.25:
+			want = "Walk_Carry"; sc = clampf(_speed / 1.4, 0.6, 1.6)
+		else:
+			want = "Walk_Carry"; sc = 0.0       # holding still: freeze the carry pose
+		if anim.current_animation != want:
+			anim.play(want, 0.2)
+			anim.get_animation(want).loop_mode = Animation.LOOP_LINEAR
+		anim.speed_scale = sc
+		return
 	if _speed > 3.2 and anim.has_animation("Run"):
 		want = "Run"
 		sc = clampf(_speed / 4.5, 0.7, 1.5)

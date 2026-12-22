@@ -26,7 +26,7 @@
   "model": "bike_012",
   "name": "Red Bicycle",
   "category": "bike",
-  "price": 100,
+  "price": 150,
   "unlock_level": 1,
   "roles": [
    "bike"
@@ -48,7 +48,7 @@
   "model": "car_259",
   "name": "Zippy",
   "category": "car",
-  "price": 150,
+  "price": 200,
   "unlock_level": 1,
   "roles": [
    "car"
@@ -70,7 +70,7 @@
   "model": "bike_011",
   "name": "Mint Scooter",
   "category": "bike",
-  "price": 200,
+  "price": 250,
   "unlock_level": 2,
   "roles": [
    "bike"
@@ -92,7 +92,7 @@
   "model": "car_016",
   "name": "Post Van",
   "category": "van",
-  "price": 250,
+  "price": 300,
   "unlock_level": 2,
   "roles": [
    "van"
@@ -114,7 +114,7 @@
   "model": "car_033",
   "name": "Sunny Cab",
   "category": "taxi",
-  "price": 250,
+  "price": 350,
   "unlock_level": 2,
   "roles": [
    "taxi",
@@ -137,7 +137,7 @@
   "model": "car_028",
   "name": "Sky Hatch",
   "category": "car",
-  "price": 300,
+  "price": 400,
   "unlock_level": 3,
   "roles": [
    "car"
@@ -159,7 +159,7 @@
   "model": "bike_009",
   "name": "Delivery Moto",
   "category": "bike",
-  "price": 350,
+  "price": 450,
   "unlock_level": 3,
   "roles": [
    "bike"
@@ -181,7 +181,7 @@
   "model": "car_031",
   "name": "Surf Camper",
   "category": "van",
-  "price": 400,
+  "price": 500,
   "unlock_level": 3,
   "roles": [
    "van"
@@ -203,7 +203,7 @@
   "model": "truck_027",
   "name": "Scoops Ice Cream Van",
   "category": "van",
-  "price": 450,
+  "price": 600,
   "unlock_level": 3,
   "roles": [
    "icecream",
@@ -226,7 +226,7 @@
   "model": "emergency_016",
   "name": "Hook Tow Truck",
   "category": "tow",
-  "price": 500,
+  "price": 650,
   "unlock_level": 4,
   "roles": [
    "tow"
@@ -248,7 +248,7 @@
   "model": "car_041",
   "name": "Checker Cab",
   "category": "taxi",
-  "price": 400,
+  "price": 550,
   "unlock_level": 4,
   "roles": [
    "taxi",
@@ -271,7 +271,7 @@
   "model": "emergency_014",
   "name": "Patrol Car",
   "category": "police",
-  "price": 550,
+  "price": 700,
   "unlock_level": 5,
   "roles": [
    "police",
@@ -294,7 +294,7 @@
   "model": "emergency_015",
   "name": "Ambulance",
   "category": "ambulance",
-  "price": 600,
+  "price": 750,
   "unlock_level": 5,
   "roles": [
    "ambulance"
@@ -316,7 +316,7 @@
   "model": "truck_024",
   "name": "Little Green Bus",
   "category": "bus",
-  "price": 500,
+  "price": 700,
   "unlock_level": 5,
   "roles": [
    "bus"
@@ -338,7 +338,7 @@
   "model": "car_009",
   "name": "Red Pickup",
   "category": "truck",
-  "price": 600,
+  "price": 750,
   "unlock_level": 6,
   "roles": [
    "truck",
@@ -361,7 +361,7 @@
   "model": "construction_010",
   "name": "Old Red Tractor",
   "category": "farm",
-  "price": 600,
+  "price": 800,
   "unlock_level": 6,
   "roles": [
    "farm"
@@ -383,7 +383,7 @@
   "model": "car_026",
   "name": "Farm Stake Truck",
   "category": "truck",
-  "price": 650,
+  "price": 850,
   "unlock_level": 6,
   "roles": [
    "farm",
@@ -406,7 +406,7 @@
   "model": "car_224",
   "name": "Woody Wagon",
   "category": "car",
-  "price": 500,
+  "price": 650,
   "unlock_level": 6,
   "roles": [
    "car"
@@ -428,7 +428,7 @@
   "model": "emergency_006",
   "name": "Fire Engine",
   "category": "fire",
-  "price": 750,
+  "price": 950,
   "unlock_level": 7,
   "roles": [
    "fire"
@@ -450,7 +450,7 @@
   "model": "truck_013",
   "name": "Double-Decker",
   "category": "bus",
-  "price": 800,
+  "price": 1050,
   "unlock_level": 7,
   "roles": [
    "bus"
@@ -472,7 +472,7 @@
   "model": "construction_009",
   "name": "Big Green Tractor",
   "category": "farm",
-  "price": 850,
+  "price": 1100,
   "unlock_level": 8,
   "roles": [
    "farm"
@@ -494,7 +494,7 @@
   "model": "truck_021",
   "name": "Flatbed Truck",
   "category": "truck",
-  "price": 850,
+  "price": 1100,
   "unlock_level": 8,
   "roles": [
    "truck",
@@ -517,7 +517,7 @@
   "model": "construction_005",
   "name": "Dump Truck",
   "category": "construction",
-  "price": 950,
+  "price": 1200,
   "unlock_level": 9,
   "roles": [
    "construction"
@@ -539,7 +539,7 @@
   "model": "construction_002",
   "name": "Cement Mixer",
   "category": "construction",
-  "price": 1000,
+  "price": 1300,
   "unlock_level": 9,
   "roles": [
    "construction"
@@ -561,7 +561,7 @@
   "model": "car_166",
   "name": "Pink Cruiser",
   "category": "car",
-  "price": 950,
+  "price": 1250,
   "unlock_level": 10,
   "roles": [
    "car",
@@ -584,7 +584,7 @@
   "model": "construction_007",
   "name": "Tidy Garbage Truck",
   "category": "truck",
-  "price": 900,
+  "price": 1150,
   "unlock_level": 10,
   "roles": [
    "truck"
@@ -606,7 +606,7 @@
   "model": "truck_011",
   "name": "School Bus",
   "category": "bus",
-  "price": 950,
+  "price": 1200,
   "unlock_level": 10,
   "roles": [
    "bus"
@@ -628,7 +628,7 @@
   "model": "emergency_012",
   "name": "Fire Chief",
   "category": "fire",
-  "price": 1050,
+  "price": 1400,
   "unlock_level": 11,
   "roles": [
    "fire",
@@ -651,7 +651,7 @@
   "model": "racecar_109",
   "name": "Rally Mini",
   "category": "race",
-  "price": 1100,
+  "price": 1400,
   "unlock_level": 11,
   "roles": [
    "race",
@@ -674,7 +674,7 @@
   "model": "car_238",
   "name": "Flame Hot Rod",
   "category": "car",
-  "price": 1200,
+  "price": 1550,
   "unlock_level": 12,
   "roles": [
    "car",
@@ -697,7 +697,7 @@
   "model": "racecar_097",
   "name": "Rally Bug",
   "category": "race",
-  "price": 1200,
+  "price": 1600,
   "unlock_level": 12,
   "roles": [
    "race",
@@ -720,7 +720,7 @@
   "model": "truck_016",
   "name": "Camper RV",
   "category": "van",
-  "price": 1150,
+  "price": 1500,
   "unlock_level": 13,
   "roles": [
    "van"
@@ -742,7 +742,7 @@
   "model": "racecar_106",
   "name": "Vintage Racer",
   "category": "race",
-  "price": 1350,
+  "price": 1750,
   "unlock_level": 13,
   "roles": [
    "race"
@@ -764,7 +764,7 @@
   "model": "car_099",
   "name": "Orange Thunder",
   "category": "race",
-  "price": 1300,
+  "price": 1700,
   "unlock_level": 14,
   "roles": [
    "race",
@@ -787,7 +787,7 @@
   "model": "car_267",
   "name": "Vintage Roadster",
   "category": "car",
-  "price": 1450,
+  "price": 1850,
   "unlock_level": 16,
   "roles": [
    "car",
@@ -810,7 +810,7 @@
   "model": "racecar_092",
   "name": "Teal Formula",
   "category": "race",
-  "price": 1550,
+  "price": 2000,
   "unlock_level": 18,
   "roles": [
    "race"

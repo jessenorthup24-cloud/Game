@@ -187,6 +187,10 @@ func free_spot(p: Vector2, r: float) -> bool:
 		return false
 	if Rect2(-37, -32, 74, 64).has_point(p):      # plaza
 		return false
+	var mp: Vector2 = TownLayout.MANSION.pos
+	var ms: Vector2 = TownLayout.MANSION.size
+	if Rect2(mp - ms * 0.5 - Vector2(2, 2), ms + Vector2(4, 4)).grow(r).has_point(p):   # mansion plot
+		return false
 	for t in tree_cols:
 		if (t[0] as Vector2).distance_to(p) < t[1] + r:
 			return false

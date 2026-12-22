@@ -121,7 +121,13 @@ func _update_transform(delta: float) -> void:
 			if pv.model.is_bike:
 				want = clampf(pv.model.size.z / 4.2, 0.46, 0.72)   # bikes + rider read better a bit closer
 			_veh_scale = GP.damp(_veh_scale, want, 2.0, delta)
-	# lazy yaw follow while moving forward
+	elif target is PlayerWalker:
+		# on foot: close in, and keep the heading fixed so "drag up" always walks up the screen
+		var w := target as PlayerWalker
+		vel = Vector3(w.velocity.x, 0, w.velocity.z) * 0.6
+		if delta > 0.0:
+			_veh_scale = GP.damp(_veh_scale, 0.44, 2.5, delta)
+	# lazy yaw follow while moving forward (vehicles only: spd stays 0 on foot)
 	if delta > 0.0:
 		var move_k := clampf((spd - 1.5) / 7.0, 0.0, 1.0)
 		var turn_rate := 1.1 * move_k

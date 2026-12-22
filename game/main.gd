@@ -17,6 +17,9 @@ var hud: Node
 var menu: Node
 var _switching := false
 var _photo_mode := false
+var walker: PlayerWalker = null      # the player on foot (null while driving)
+var errands: Node
+var mansion: Node
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -52,6 +55,15 @@ func _ready() -> void:
 	pickups.name = "Pickups"
 	add_child(pickups)
 	pickups.setup(player, cam)
+	mansion = Mansion.new()
+	mansion.name = "Mansion"
+	add_child(mansion)
+	errands = preload("res://gameplay/onfoot/errands.gd").new()
+	errands.name = "Errands"
+	add_child(errands)
+	errands.setup(self)
+	GP.actor = player
+	GP.on_foot = false
 
 	if ResourceLoader.exists(HUD_SCENE):
 		hud = load(HUD_SCENE).instantiate()
@@ -66,6 +78,9 @@ func _ready() -> void:
 	Events.request_pause.connect(_on_pause)
 	Events.request_photo_mode.connect(_on_photo_mode)
 	Events.request_interact.connect(_on_interact)
+	Events.request_get_out.connect(get_out)
+	Events.request_get_in.connect(get_in)
+	Events.request_call_vehicle.connect(call_vehicle)
 	Events.player_vehicle_spawned.emit(player)
 	GP.sfx(VehicleDB.engine_type(vid) + "_start", player.global_position, -6.0)
 
@@ -135,3 +150,69 @@ func _on_interact(kind: String, id: String) -> void:
 		Events.request_accept_job.emit(id)
 	elif kind == "respawn":
 		player.respawn()
+
+# ------------------------------------------------------------------ on foot
+const GET_IN_RANGE := 4.5
+
+func get_out() -> void:
+	if walker != null or _switching or absf(player.speed) > 2.0:
+		return
+	player.input_enabled = false
+	player.release_touch()
+	walker = PlayerWalker.new()
+	walker.name = "Walker"
+	add_child(walker)
+	# step out on the driver's (left) side, clear of the bodywork
+	var left := -player.global_transform.basis.x
+	var out := player.global_position + left * (player.model.size.x * 0.5 + 0.8)
+	out.y = player.global_position.y + 0.1
+	walker.global_position = out
+	walker.rotation.y = player.rotation.y
+	if player.rider:
+		player.rider.visible = false       # the rider is you
+	cam.set_target(walker, false)
+	GP.actor = walker
+	GP.on_foot = true
+	GP.sfx("door_close_0%d" % (randi() % 2 + 1), player.global_position)
+	Events.on_foot_changed.emit(true)
+
+func get_in() -> void:
+	if walker == null:
+		return
+	if walker.global_position.distance_to(player.global_position) > GET_IN_RANGE + player.half_length():
+		return
+	if walker.carrying and errands:
+		errands.drop_here()
+	walker.queue_free()
+	walker = null
+	if player.rider:
+		player.rider.visible = true
+	player.input_enabled = true
+	cam.set_target(player, false)
+	GP.actor = player
+	GP.on_foot = false
+	GP.sfx("door_close_0%d" % (randi() % 2 + 1), player.global_position)
+	GP.sfx(VehicleDB.engine_type(player.vehicle_id) + "_start", player.global_position, -6.0)
+	Events.on_foot_changed.emit(false)
+
+## How far the walker is from the parked vehicle (INF while driving).
+func vehicle_distance() -> float:
+	if walker == null:
+		return INF
+	return walker.global_position.distance_to(player.global_position)
+
+func can_get_in() -> bool:
+	return walker != null and vehicle_distance() <= GET_IN_RANGE + player.half_length()
+
+## Bring the parked vehicle to the nearest road next to you.
+func call_vehicle() -> void:
+	if walker == null:
+		return
+	var p := GP.nearest_road(walker.global_position)
+	VehicleFX.poof(self, player.global_position + Vector3.UP, Color(1, 1, 1, 0.9), 1.0, 18)
+	var to_me := walker.global_position - p
+	to_me.y = 0
+	var yaw := atan2(-to_me.x, -to_me.z) + PI * 0.5 if to_me.length() > 0.5 else player.rotation.y
+	player.place_at(Transform3D(Basis(Vector3.UP, yaw), p + Vector3.UP * 0.3))
+	VehicleFX.poof(self, p + Vector3.UP, Color(1, 1, 1, 0.9), 1.3, 24)
+	GP.sfx("unlock_chirp", p, -4.0)

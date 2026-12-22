@@ -410,6 +410,9 @@ func _blocked_rects() -> Array:
 		for e in L.SPECIAL[k]:
 			r.append(Rect2(e[0] - Vector2(20, 20) * 0.5, Vector2(20, 20)))
 	r.append(Rect2(-35, -30, 70, 60))      # plaza
+	var mp: Vector2 = L.MANSION.pos
+	var ms: Vector2 = L.MANSION.size
+	r.append(Rect2(mp - ms * 0.5 - Vector2(3, 3), ms + Vector2(6, 6)))   # mansion plot
 	r.append(Rect2(-90, -255, 330, 105))   # runway + loop interior
 	return r
 

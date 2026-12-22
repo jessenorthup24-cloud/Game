@@ -117,6 +117,9 @@ const SITES := {
 }
 
 # Special buildings: kind -> list of [pos, yaw (facing the road), district]
+## The family mansion plot on Harbor Road (assets/mansion kit, 48 x 42 m, driveway onto the road at +Z).
+const MANSION := {"pos": Vector2(-188, 120), "size": Vector2(48, 42), "yaw": 0.0}
+
 const SPECIAL := {
 	"home_garage":    [[Vector2(-70, 48), 0.0, "square"]],
 	"post_office":    [[Vector2(14, 48), PI, "square"]],

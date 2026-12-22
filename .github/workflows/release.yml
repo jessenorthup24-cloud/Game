@@ -83,6 +83,12 @@ jobs:
           timeout 900 ./godot --headless --path . --fixed-fps 60 res://gameplay/tests/JobTest.tscn 2>&1 | tee job_test.log | grep -E '^\[test\]|^\[job\] COMPLETED' || true
           grep -q '^\[test\] ALL JOBS OK' job_test.log
 
+      - name: On-foot test (get out, errand, get back in, mansion)
+        if: steps.secrets.outputs.ok == 'true'
+        run: |
+          timeout 600 ./godot --headless --path . --fixed-fps 30 res://gameplay/tests/OnFootTest.tscn 2>&1 | tee foot_test.log | grep -E '^\[foot\] (ALL|FAILED|got|errand|mansion)' || true
+          grep -q '^\[foot\] ALL OK' foot_test.log
+
       - name: Import & export
         if: steps.secrets.outputs.ok == 'true'
         env:

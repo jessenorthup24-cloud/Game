@@ -14,7 +14,7 @@
   "district": "square",
   "name": "Sunny Bakery",
   "description": "Fresh loaves at dawn! The whole square will smell like cinnamon rolls.",
-  "cost": 160,
+  "cost": 220,
   "xp": 35,
   "icon": "cake",
   "order": 1
@@ -24,7 +24,7 @@
   "district": "square",
   "name": "Maple Park",
   "description": "Benches, tulips and a shady tree for long lunches.",
-  "cost": 220,
+  "cost": 310,
   "xp": 40,
   "icon": "lucky-clover",
   "order": 2
@@ -34,7 +34,7 @@
   "district": "square",
   "name": "Corner Cafe",
   "description": "Striped awnings and the best cocoa in town.",
-  "cost": 300,
+  "cost": 420,
   "xp": 50,
   "icon": "store-front",
   "order": 3
@@ -44,7 +44,7 @@
   "district": "square",
   "name": "Town Clock Tower",
   "description": "Get the old clock ticking so nobody is late for anything ever again.",
-  "cost": 380,
+  "cost": 530,
   "xp": 55,
   "icon": "calendar-check",
   "order": 4
@@ -54,7 +54,7 @@
   "district": "square",
   "name": "Farmers Market",
   "description": "Colorful stalls full of jam, flowers and gossip.",
-  "cost": 480,
+  "cost": 670,
   "xp": 60,
   "icon": "cart",
   "order": 5
@@ -64,7 +64,7 @@
   "district": "harbor",
   "name": "Fishing Pier",
   "description": "New planks for the pier. Perfect for fishing and sunset strolls.",
-  "cost": 420,
+  "cost": 590,
   "xp": 60,
   "icon": "fishing-rod",
   "order": 0
@@ -74,7 +74,7 @@
   "district": "harbor",
   "name": "Old Lighthouse",
   "description": "Polish the lamp so the boats always find their way home.",
-  "cost": 520,
+  "cost": 730,
   "xp": 65,
   "icon": "watchtower",
   "order": 1
@@ -84,7 +84,7 @@
   "district": "harbor",
   "name": "Beach Huts",
   "description": "A row of candy-colored huts for towels and sandcastle tools.",
-  "cost": 640,
+  "cost": 900,
   "xp": 70,
   "icon": "tent",
   "order": 2
@@ -94,7 +94,7 @@
   "district": "harbor",
   "name": "Ice Cream Kiosk",
   "description": "Thirty-one flavors and a sprinkle for everyone.",
-  "cost": 760,
+  "cost": 1060,
   "xp": 80,
   "icon": "cake",
   "order": 3
@@ -104,7 +104,7 @@
   "district": "harbor",
   "name": "Marina Boats",
   "description": "Patch up the dinghies and hoist the bunting.",
-  "cost": 880,
+  "cost": 1230,
   "xp": 85,
   "icon": "sailboat",
   "order": 4
@@ -114,7 +114,7 @@
   "district": "harbor",
   "name": "Seaside Promenade",
   "description": "Lanterns, palms and a breezy walk along the water.",
-  "cost": 1000,
+  "cost": 1400,
   "xp": 90,
   "icon": "sun",
   "order": 5
@@ -124,7 +124,7 @@
   "district": "farms",
   "name": "Big Red Barn",
   "description": "A fresh coat of red paint and a happy home for the hens.",
-  "cost": 700,
+  "cost": 980,
   "xp": 90,
   "icon": "barn",
   "order": 0
@@ -134,7 +134,7 @@
   "district": "farms",
   "name": "Apple Orchard",
   "description": "Prune the trees and the apples will roll in.",
-  "cost": 820,
+  "cost": 1150,
   "xp": 100,
   "icon": "harvest-basket",
   "order": 1
@@ -144,7 +144,7 @@
   "district": "farms",
   "name": "Windmill",
   "description": "Mend the sails and let the breeze grind the flour.",
-  "cost": 950,
+  "cost": 1330,
   "xp": 110,
   "icon": "wheat",
   "order": 2
@@ -154,7 +154,7 @@
   "district": "farms",
   "name": "Farm Stand",
   "description": "Honesty box, fresh eggs, and strawberries by the punnet.",
-  "cost": 1100,
+  "cost": 1540,
   "xp": 120,
   "icon": "store-front",
   "order": 3
@@ -164,7 +164,7 @@
   "district": "farms",
   "name": "Duck Pond",
   "description": "Clear the reeds so the ducks can paddle again.",
-  "cost": 1250,
+  "cost": 1750,
   "xp": 130,
   "icon": "rainbow",
   "order": 4
@@ -174,7 +174,7 @@
   "district": "farms",
   "name": "Greenhouses",
   "description": "Glass panes and tomato vines. Summer all year round.",
-  "cost": 1400,
+  "cost": 1960,
   "xp": 140,
   "icon": "garden-hoe",
   "order": 5
@@ -184,7 +184,7 @@
   "district": "works",
   "name": "Warehouse",
   "description": "Sweep it out and stack it high. Deliveries welcome!",
-  "cost": 1000,
+  "cost": 1400,
   "xp": 130,
   "icon": "package",
   "order": 0
@@ -194,7 +194,7 @@
   "district": "works",
   "name": "Sawmill",
   "description": "Buzzing saws and the smell of fresh pine.",
-  "cost": 1150,
+  "cost": 1610,
   "xp": 140,
   "icon": "wood-log",
   "order": 1
@@ -204,7 +204,7 @@
   "district": "works",
   "name": "Repair Garage",
   "description": "Wrenches, oil and a radio playing oldies.",
-  "cost": 1300,
+  "cost": 1820,
   "xp": 150,
   "icon": "repair",
   "order": 2
@@ -214,7 +214,7 @@
   "district": "works",
   "name": "Gantry Crane",
   "description": "Oil the gears and the big crane will be lifting crates again by lunchtime.",
-  "cost": 1500,
+  "cost": 2100,
   "xp": 160,
   "icon": "build-wall",
   "order": 3
@@ -224,7 +224,7 @@
   "district": "works",
   "name": "Truck Depot",
   "description": "Parking bays and a coffee machine for the hard-working crews.",
-  "cost": 1700,
+  "cost": 2380,
   "xp": 170,
   "icon": "bus",
   "order": 4
@@ -234,7 +234,7 @@
   "district": "works",
   "name": "Solar Farm",
   "description": "Rows of shiny panels soaking up sunshine for the whole town.",
-  "cost": 1900,
+  "cost": 2660,
   "xp": 190,
   "icon": "sun",
   "order": 5
@@ -244,7 +244,7 @@
   "district": "airfield",
   "name": "Big Hangar",
   "description": "Roll open the big doors and let the old planes breathe.",
-  "cost": 1500,
+  "cost": 2100,
   "xp": 170,
   "icon": "helicopter",
   "order": 0
@@ -254,7 +254,7 @@
   "district": "airfield",
   "name": "Control Tower",
   "description": "Dust off the radios. Skyfield is cleared for take-off!",
-  "cost": 1800,
+  "cost": 2520,
   "xp": 180,
   "icon": "watchtower",
   "order": 1
@@ -264,7 +264,7 @@
   "district": "airfield",
   "name": "Runway Lights",
   "description": "Twinkling lights from end to end. Gorgeous at dusk.",
-  "cost": 2100,
+  "cost": 2940,
   "xp": 200,
   "icon": "sparkle",
   "order": 2
@@ -274,7 +274,7 @@
   "district": "airfield",
   "name": "Air Museum",
   "description": "Vintage wings, shiny propellers and a gift shop.",
-  "cost": 2500,
+  "cost": 3500,
   "xp": 210,
   "icon": "trophy",
   "order": 3
@@ -284,7 +284,7 @@
   "district": "airfield",
   "name": "Runway Diner",
   "description": "Milkshakes and pancakes with a view of the runway.",
-  "cost": 3000,
+  "cost": 4200,
   "xp": 230,
   "icon": "cake",
   "order": 4
@@ -294,7 +294,7 @@
   "district": "airfield",
   "name": "Race Loop Gantry",
   "description": "A cheerful start gantry for the race loop, where every driver gets a medal.",
-  "cost": 4000,
+  "cost": 5600,
   "xp": 260,
   "icon": "finish-line",
   "order": 5

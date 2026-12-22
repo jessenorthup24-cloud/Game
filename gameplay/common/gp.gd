@@ -2,6 +2,15 @@ class_name GP
 extends RefCounted
 ## Shared gameplay helpers (Agent B). Static only.
 
+## The node the player is "in": the vehicle, or the walker while on foot (main.gd sets these).
+static var actor: Node3D = null
+static var on_foot := false
+
+static func actor_pos(fallback: Node3D) -> Vector3:
+	if actor != null and is_instance_valid(actor):
+		return actor.global_position
+	return fallback.global_position if fallback else Vector3.ZERO
+
 const LAYER_WORLD := 1        # static town geometry (Agent A default)
 const LAYER_PLAYER := 2
 const LAYER_TRAFFIC := 4

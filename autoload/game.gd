@@ -25,7 +25,7 @@ extends Node
 ##   Viewpoints: find_viewpoint(id) pays VIEWPOINT_COINS / VIEWPOINT_XP. B should NOT pay these itself.
 
 const SAVE_PATH := "user://save.json"
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2      # v2: XP curve x2.2 (saves from v1 have their XP scaled to keep the same level progress); mansion
 
 var coins: int = 150
 var xp: int = 0
@@ -40,7 +40,8 @@ var wishes: Dictionary = {}           # wish_id -> progress (Agent C defines)
 var stats: Dictionary = {"jobs": 0, "distance_m": 0.0, "play_seconds": 0.0, "honks": 0}
 var settings: Dictionary = {"music": 0.7, "sfx": 0.9, "haptics": true, "quality": "high", "steer_sensitivity": 1.0}
 var first_run: bool = true
-var seen_howto: bool = false          # "How Sunnyside works" storybook shown (ui/components/how_to_play.gd)
+var seen_howto: bool = false
+var mansion_stage: int = 0            # paid mansion stages built (0..14); the dirt lot is always there          # "How Sunnyside works" storybook shown (ui/components/how_to_play.gd)
 
 var data: Dictionary = {}             # loaded json tables keyed by file stem
 var tutorial_step: int = 0            # first-run hint progress (HUD)
@@ -342,6 +343,7 @@ func save_game() -> void:
 		"restorations": restorations, "collectibles": collectibles, "viewpoints": viewpoints,
 		"photos": photos, "wishes": wishes, "stats": stats, "settings": settings,
 		"first_run": first_run, "tutorial_step": tutorial_step, "seen_howto": seen_howto,
+		"mansion_stage": mansion_stage,
 	}
 	var f := FileAccess.open(SAVE_PATH + ".tmp", FileAccess.WRITE)
 	if f == null:
@@ -366,6 +368,9 @@ func load_game() -> void:
 	first_run = d.get("first_run", false)
 	tutorial_step = int(d.get("tutorial_step", 99 if not first_run else 0))
 	seen_howto = bool(d.get("seen_howto", false))
+	mansion_stage = clampi(int(d.get("mansion_stage", 0)), 0, table("mansion").size())
+	if int(d.get("v", 1)) < 2:
+		xp = int(round(xp * 2.2))           # same place on the longer v1.1 level curve
 	level = clampi(level, 1, max_level())
 
 func reset_save() -> void:
@@ -375,7 +380,7 @@ func reset_save() -> void:
 	restorations = []; collectibles = []; viewpoints = []; photos = []; wishes = {}
 	stats = {"jobs": 0, "distance_m": 0.0, "play_seconds": 0.0, "honks": 0}
 	settings = keep_settings
-	first_run = true; tutorial_step = 0; seen_howto = false
+	first_run = true; tutorial_step = 0; seen_howto = false; mansion_stage = 0
 	_ensure_starter()
 	if wishes_mgr and wishes_mgr.has_method("reset"):
 		wishes_mgr.reset()
@@ -386,3 +391,30 @@ func reset_save() -> void:
 		get_tree().change_scene_to_file(title)
 	else:
 		get_tree().reload_current_scene()
+
+
+# ---------------------------------------------------------------- mansion
+## Next mansion stage row (empty when the mansion is finished).
+func mansion_next() -> Dictionary:
+	var t := table("mansion")
+	return t[mansion_stage] if mansion_stage < t.size() else {}
+
+func mansion_total() -> int:
+	return table("mansion").size()
+
+## Buy the next mansion stage. Returns "" on success, else why not ("level", "coins", "done").
+func build_mansion_stage() -> String:
+	var n := mansion_next()
+	if n.is_empty():
+		return "done"
+	if level < int(n.get("level", 1)):
+		return "level"
+	if not spend_coins(int(n.get("cost", 0))):
+		return "coins"
+	mansion_stage += 1
+	add_stat("mansion_stages")
+	Events.mansion_stage_built.emit(mansion_stage)
+	add_xp(int(n.get("xp", 0)))
+	mark_dirty()
+	save_game()
+	return ""

@@ -59,3 +59,16 @@ signal wish_progress(wish_id: String, progress: int, goal: int)  # C (Wishes) pr
 signal hud_hint(text: String, icon: String, seconds: float)       # anyone -> HUD small hint pill above bottom bar
 signal coin_burst(screen_pos: Vector2, amount: int)       # anyone -> HUD: coins fly from a screen point to the counter
 signal photo_taken(path: String)                          # B after saving a postcard to user://photos/ (C adds to album)
+
+# --- on foot (exit the vehicle, walk, talk, errands)
+signal on_foot_changed(on_foot: bool)                    # main.gd after getting out / back in
+signal request_get_out()                                 # HUD -> main
+signal request_get_in()                                  # HUD -> main
+signal request_call_vehicle()                            # HUD -> main: bring the parked vehicle to you
+signal request_talk(npc: Node3D)                         # HUD -> errands/pedestrians
+signal dialog(speaker: String, text: String, choices: Array, cb: Callable)  # anyone -> HUD dialog card
+signal walker_interact_changed(kind: String, label: String)  # errands -> HUD contextual button ("" = none)
+signal request_walker_interact()                         # HUD -> errands (pick up / drop / talk)
+signal errand_changed(errand: Dictionary)                # errands -> HUD (objective)
+signal mansion_stage_built(index: int)                   # Game after a mansion stage is bought
+

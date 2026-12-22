@@ -49,7 +49,7 @@ SPECIAL = [  # sticker set rewards (district, ...)
  ("airfield", "neon_cycle", "bike_005", "Neon Light Cycle", "bike", ["bike", "race"], "motorbike", "car_horn_high", 76, 0.95, 0.95, "From the future, for the future. Reward for the Skyfield sticker set."),
 ]
 
-PRICE_SCALE = 2.3  # tuned so the whole showroom costs ~26k coins (~2-3 h of jobs on top of restorations)
+PRICE_SCALE = 2.3 * 1.3  # v1.1: x1.3 for the ~15 h pacing (whole showroom ~35k coins)
 
 def main():
     cat_path = f"{ROOT}/assets/vehicles/catalog.json"

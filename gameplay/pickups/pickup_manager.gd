@@ -134,7 +134,7 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if player == null or _busy:
 		return
-	var pp := player.global_position
+	var pp := GP.actor_pos(player)       # the car, or you on foot
 	for id in _stickers.keys():
 		if GP.flat_dist(_stickers[id].global_position, pp) < STICKER_RADIUS:
 			_collect_sticker(id)
@@ -151,8 +151,12 @@ func _physics_process(delta: float) -> void:
 func _check_poi(pp: Vector3) -> void:
 	var kind := ""
 	var pid := ""
+	var mansion: Node3D = get_parent().get_node_or_null("Mansion")
 	if _garage_pos != null and GP.flat_dist(_garage_pos, pp) < GARAGE_RADIUS:
 		kind = "garage"
+		pid = "home"
+	elif mansion and GP.flat_dist(mansion.global_position, pp) < 30.0:
+		kind = "mansion"
 		pid = "home"
 	else:
 		var bd := RESTORE_RADIUS
@@ -238,7 +242,7 @@ func _take_photo(id: String) -> void:
 	Game.find_viewpoint(id)
 	await get_tree().create_timer(1.4).timeout
 	player.autopilot = prev_ap
-	player.input_enabled = true
+	player.input_enabled = not GP.on_foot   # (a parked car stays parked)
 	_busy = false
 
 func _flash() -> void:
