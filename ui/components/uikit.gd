@@ -154,6 +154,19 @@ static func punch(c: Control, amount := 0.18) -> void:
 	t.tween_property(c, "scale", Vector2.ONE * (1.0 + amount), 0.08).set_trans(Tween.TRANS_QUAD)
 	t.tween_property(c, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
+## Size a label to its text on one line, up to `max_w`; longer text wraps at `max_w`.
+## (A wrapping label with no width inside a shrink-wrapped panel collapses to one letter per line.)
+static func fit_text(l: Label, max_w: float) -> void:
+	var font := l.get_theme_font("font")
+	var fs := l.get_theme_font_size("font_size")
+	var w := font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 4.0
+	if w <= max_w:
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.custom_minimum_size.x = 0
+	else:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = max_w
+
 ## Safe-area insets in canvas units: Vector4(left, top, right, bottom). Minimum padding applied.
 static func safe_insets(vp: Viewport, min_pad := 20.0) -> Vector4:
 	var vis := vp.get_visible_rect().size

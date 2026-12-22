@@ -24,7 +24,9 @@ const SKIN_TONES := [Color(1.0, 0.86, 0.74), Color(0.98, 0.78, 0.64), Color(0.92
 	Color(0.62, 0.43, 0.3), Color(0.45, 0.31, 0.22)]
 const NO_RETINT := ["pug", "cow"]   # mascot costumes keep their own colours
 const MODEL_SCALE := 0.42      # model is ~3.3 units tall; x root scale 1.3 => ~1.8 m
-const FAR := 75.0              # beyond this from the camera the animation is paused
+const FAR := 75.0
+const ARM_IN := -0.25         # roll of the upper arms toward the grips
+const RIDER_SCALE := 0.78     # riders are a bit smaller than walkers so the chunky characters fit the bikes              # beyond this from the camera the animation is paused
 
 static var _cache := {}
 static var _skin_mats := {}
@@ -35,6 +37,13 @@ var _speed := 0.0
 var _one_shot := 0.0
 var _check_t := 0.0
 var _far := false
+
+# --- riding a two-wheeler (see ride())
+var _ride := ""               # "", "pedal" (bicycle), "seat" (scooter / moto), "race" (tucked in)
+var _sk: Skeleton3D
+var _base := {}               # bone index -> pose rotation of the frozen sit pose
+var _pedal := 0.0
+var _ride_speed := 0.0
 
 static func make(seed_ := -1, scale_ := 1.0, district := "", stem := "") -> Citizen:
 	var rng := RandomNumberGenerator.new()
@@ -111,7 +120,79 @@ func cheer() -> void:
 		anim.speed_scale = 1.0
 		_one_shot = minf(anim.get_animation("Victory").length, 1.8)
 
+## Sit this citizen on a bike: freeze the end of SitDown, then hold the bars (and pedal on a bicycle).
+## `seat` is where the hips go, in the parent's space. Call after adding to the tree.
+func ride(style: String, seat: Vector3) -> void:
+	if anim == null or not anim.has_animation("SitDown"):
+		return
+	_ride = style
+	var sks := find_children("*", "Skeleton3D", true, false)
+	if sks.is_empty():
+		return
+	_sk = sks[0]
+	anim.play("SitDown")
+	anim.seek(anim.current_animation_length, true)
+	anim.active = false
+	for i in _sk.get_bone_count():
+		_base[i] = _sk.get_bone_pose_rotation(i)
+	scale = Vector3.ONE * 1.3 * RIDER_SCALE
+	_pose_rider(0.0)
+	# put the hips on the seat
+	var hips := _sk.find_bone("Hips")
+	if hips >= 0:
+		var hp: Vector3 = to_local(_sk.to_global(_sk.get_bone_global_pose(hips).origin))
+		position = seat - hp * scale
+	rotation = Vector3.ZERO
+
+## Set the rider's limbs: torso tuck, hands on the bars, legs on pedals / pegs / footboard.
+func _pose_rider(phase: float) -> void:
+	for i in _base:
+		_sk.set_bone_pose_rotation(i, _base[i])
+	var tuck := 0.22
+	var arm := 0.55
+	var fore := 0.2
+	match _ride:
+		"seat": tuck = 0.18; arm = 0.5; fore = 0.25
+		"race": tuck = 0.9; arm = 0.75; fore = 0.35
+	_turn("Abdomen", Vector3.RIGHT, -tuck * 0.5)
+	_turn("Torso", Vector3.RIGHT, -tuck * 0.5)
+	_turn("Head", Vector3.RIGHT, tuck * 0.6)         # keep looking ahead
+	for side in ["L", "R"]:
+		_turn("UpperArm." + side, Vector3.RIGHT, arm)
+		_turn("UpperArm." + side, Vector3.FORWARD, ARM_IN if side == "L" else -ARM_IN)   # hands in to the grips
+		_turn("LowerArm." + side, Vector3.RIGHT, fore)
+	if _ride == "pedal":
+		for side in ["L", "R"]:
+			var a := phase + (0.0 if side == "L" else PI)
+			_turn("UpperLeg." + side, Vector3.RIGHT, -0.55 + 0.38 * sin(a))
+			_turn("LowerLeg." + side, Vector3.RIGHT, 0.3 + 0.35 * cos(a))
+	elif _ride == "race":
+		for side in ["L", "R"]:
+			_turn("UpperLeg." + side, Vector3.RIGHT, -0.25)
+			_turn("LowerLeg." + side, Vector3.RIGHT, 0.55)
+
+## Rotate a bone about an axis given in this citizen's space (-Z forward), on top of its current pose.
+func _turn(bone: String, axis: Vector3, ang: float) -> void:
+	var i := _sk.find_bone(bone)
+	if i < 0 or absf(ang) < 0.0001:
+		return
+	var ax := (_sk.global_basis.orthonormalized().inverse() * global_basis.orthonormalized() * axis).normalized()
+	var g := _sk.get_bone_global_pose(i).basis.orthonormalized()
+	var par := _sk.get_bone_parent(i)
+	var pb := _sk.get_bone_global_pose(par).basis.orthonormalized() if par >= 0 else Basis.IDENTITY
+	var ng := Basis(ax, ang) * g
+	_sk.set_bone_pose_rotation(i, (pb.inverse() * ng).get_rotation_quaternion())
+
+## The vehicle tells a riding citizen how fast it is going (m/s) so the legs pedal at the right cadence.
+func set_ride_speed(v: float) -> void:
+	_ride_speed = v
+
 func _process(delta: float) -> void:
+	if _ride != "":
+		if _ride == "pedal" and _sk and absf(_ride_speed) > 0.2:
+			_pedal = wrapf(_pedal + _ride_speed * delta * 1.6, 0.0, TAU)
+			_pose_rider(_pedal)
+		return
 	if anim == null:
 		return
 	_check_t -= delta

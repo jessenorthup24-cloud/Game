@@ -269,6 +269,7 @@ func notify(text: String) -> void:
 	p.add_child(l)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(p)
+	UIKit.fit_text(l, root.get_viewport_rect().size.x - 160.0)   # was a 1-letter-wide column running off screen
 	await get_tree().process_frame
 	var vs := root.get_viewport_rect().size
 	p.position = Vector2((vs.x - p.size.x) / 2, vs.y - _ins.w - 300)

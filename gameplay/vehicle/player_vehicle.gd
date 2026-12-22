@@ -94,6 +94,27 @@ func _ready() -> void:
 		set_vehicle(Game.current_vehicle)
 
 # ------------------------------------------------------------------ setup
+## Two-wheelers get a rider: style + where the hips sit (model space, -Z forward, y up from the ground).
+const RIDERS := {
+	"bike_012": ["pedal", Vector3(0.0, 0.93, 0.26)],    # Red Bicycle
+	"bike_011": ["seat", Vector3(0.0, 0.74, 0.22)],     # Mint Scooter
+	"bike_009": ["seat", Vector3(0.0, 0.86, 0.12)],     # Delivery Moto
+	"bike_005": ["race", Vector3(0.0, 0.98, 0.38)],     # Neon Light Cycle
+}
+var rider: Citizen = null
+
+func _add_rider() -> void:
+	rider = null
+	if not model.is_bike:
+		return
+	var mid := str(VehicleDB.model_entry(vehicle_id).get("id", ""))
+	var cfg: Array = RIDERS.get(mid, ["seat", Vector3(0, model.size.y * 0.62, model.wheel_base * 0.12)])
+	rider = Citizen.make(-1, 1.0, "", "casual2_male")
+	if rider == null:
+		return
+	model.add_child(rider)
+	rider.ride(cfg[0], cfg[1])
+
 func set_vehicle(id: String) -> void:
 	vehicle_id = id
 	if model:
@@ -104,6 +125,7 @@ func set_vehicle(id: String) -> void:
 	model.setup(id, Color(0.98, 0.55, 0.45), true)
 	model.enable_xray()
 	fx.setup(model)
+	_add_rider()
 	# collider: rounded capsule along Z sized to the model, lifted above kerb height
 	var w := clampf(model.size.x * 0.92, 0.6, 3.2)
 	var l := clampf(model.size.z * 0.94, 1.6, 14.0)
@@ -224,8 +246,10 @@ func _drive(delta: float, want_throttle: float, want_steer: float, want_brake: b
 	var fwd := -global_transform.basis.z
 	fwd.y = 0.0
 	fwd = fwd.normalized()
-	# --- steering smoothing (returns to centre a bit faster)
+	# --- steering smoothing (returns to centre a bit faster; two-wheelers roll in a little gentler)
 	var steer_rate := 5.0 if absf(want_steer) > absf(steer) else 7.0
+	if model.is_bike:
+		steer_rate *= 0.8
 	steer = move_toward(steer, want_steer, steer_rate * delta)
 	# --- longitudinal
 	reversing = false
@@ -270,6 +294,12 @@ func _drive(delta: float, want_throttle: float, want_steer: float, want_brake: b
 	var high := lerpf(1.0, 0.55, clampf(vabs / max_speed, 0.0, 1.0))
 	var dir := 1.0 if speed >= -0.2 else -1.0
 	var yaw_rate := -steer * yaw_rate_max * low * high * dir
+	if model.is_bike:
+		# A two-wheeler can't pivot on the spot: its turn rate grows with real speed (not throttle intent),
+		# and it banks into and out of a turn over ~0.2 s instead of snapping onto the new heading.
+		low = clampf(vabs / 3.0, 0.0, 1.0)
+		var bike_target := -steer * yaw_rate_max * low * high * dir
+		yaw_rate = GP.damp(_yaw_rate, bike_target, 5.5, delta)
 	_yaw_rate = yaw_rate
 	rotate_y(yaw_rate * delta)
 	fwd = -global_transform.basis.z
@@ -454,14 +484,20 @@ func _update_visuals(delta: float) -> void:
 	var long_acc := (speed - _last_long_speed) / maxf(delta, 0.001)
 	_last_long_speed = speed
 	_long_acc = GP.damp(_long_acc, long_acc, 6.0, delta)
-	var lat := speed * _yaw_rate     # lateral accel proxy (+ = turning left)
+	var lat := speed * _yaw_rate     # lateral acceleration, m/s^2 (+ = turning left)
 	var lean_target: float
 	if model.is_bike:
-		lean_target = clampf(-lat * 0.045, -0.45, 0.45)
+		# lean INTO the turn by the angle that balances it: tan(lean) = a_lat / g  (+ roll = lean left)
+		# (scaled and capped at ~25 deg: from the high camera a full racing lean looks like a fall)
+		lean_target = clampf(atan(lat / 9.8) * 0.75, -0.44, 0.44)
+		if absf(speed) < 0.3 and throttle < 0.1:
+			lean_target = 0.1          # parked: rests over to the left, on a foot / kickstand
+		elif rider and VehicleDB.stats(vehicle_id).top_speed < 40.0 and throttle > 0.5 and absf(speed) < 5.0:
+			lean_target += sin(Time.get_ticks_msec() * 0.009) * 0.04   # rocking on the pedals pulling away
 	else:
-		lean_target = clampf(lat * 0.012, -0.07, 0.07)
+		lean_target = clampf(-lat * 0.008, -0.06, 0.06)   # body roll leans out of the turn
 	var pitch_target := clampf(_long_acc * 0.006, -0.05, 0.04)
-	_roll = GP.damp(_roll, lean_target, 7.0, delta)
+	_roll = GP.damp(_roll, lean_target, 6.0 if model.is_bike else 7.0, delta)
 	_pitch = GP.damp(_pitch, pitch_target, 6.0, delta)
 	# suspension spring
 	var k := 140.0
@@ -475,7 +511,11 @@ func _update_visuals(delta: float) -> void:
 	visual.position = Vector3(0, _bob * 0.35 + idle_shake, 0)
 	visual.rotation = Vector3(_ground_pitch + _pitch + _bob * 0.15, 0, _ground_roll + _roll)
 	var steer_ang := -steer * 0.5
+	if model.is_bike:
+		steer_ang *= lerpf(0.9, 0.15, clampf(absf(speed) / 10.0, 0.0, 1.0))   # bars barely turn at speed: the lean steers
 	model.animate(delta, speed, steer_ang)
+	if rider:
+		rider.set_ride_speed(speed)
 	model.set_brake(braking or reversing)
 	_night_t -= delta
 	if _night_t <= 0.0:

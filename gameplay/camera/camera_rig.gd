@@ -118,6 +118,8 @@ func _update_transform(delta: float) -> void:
 		if pv.model and delta > 0.0:
 			# frame big trucks wider and little bikes closer
 			var want := clampf(pv.model.size.z / 4.6, 0.68, 1.45)
+			if pv.model.is_bike:
+				want = clampf(pv.model.size.z / 4.2, 0.46, 0.72)   # bikes + rider read better a bit closer
 			_veh_scale = GP.damp(_veh_scale, want, 2.0, delta)
 	# lazy yaw follow while moving forward
 	if delta > 0.0:

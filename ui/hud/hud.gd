@@ -337,7 +337,8 @@ func _layout() -> void:
 	_objective.custom_minimum_size.x = vs.x - 80
 	_objective.size = Vector2(vs.x - 80, 0)
 	_objective.position = Vector2(40, top_h + 8)
-	_toasts.position = Vector2(60, top_h + 120)
+	_toasts_y = top_h + 120
+	_toasts.position = Vector2(60, _toasts_y)
 	_toasts.size = Vector2(vs.x - 120, 0)
 	var by := vs.y - _ins.w - BOTTOM_BTN
 	_menu_btn.position = Vector2(_ins.x + 8, by)
@@ -355,6 +356,14 @@ func _layout() -> void:
 	_nav.insets = Vector4(_ins.x, top_h + 120, _ins.z, _ins.w + BOTTOM_BTN + 40)
 
 var _offer_base_y := 1200.0
+var _toasts_y := 300.0
+
+## Toasts sit under the objective card when one is showing (they used to draw on top of it).
+func _place_toasts(delta: float) -> void:
+	var want := _toasts_y
+	if _objective.visible and _objective.modulate.a > 0.05:
+		want = maxf(want, _objective.position.y + _objective.size.y * _objective.scale.y + 14.0)
+	_toasts.position.y = GP.damp(_toasts.position.y, want, 14.0, delta)
 func _place_offer(animated: bool) -> void:
 	_offer.size = Vector2(_offer.custom_minimum_size.x, 0)
 	if animated:
@@ -742,6 +751,8 @@ func _on_poi(kind: String, id: String) -> void:
 	if _offer.visible:
 		return
 	_interact_btn.custom_minimum_size.x = minf(root.get_viewport_rect().size.x - 60, 640)
+	_interact_btn.clip_text = true
+	_interact_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_interact_btn.size.x = 0
 	_interact_btn.visible = true
 	_interact_btn.modulate.a = 1.0
@@ -1037,6 +1048,7 @@ func _process(delta: float) -> void:
 			if Game.tutorial_step == T_WRAP:
 				_tutorial_done()
 	_tutorial_tick(delta)
+	_place_toasts(delta)
 	_district_timer -= delta
 	if _district_timer <= 0.0:
 		_district_timer = 1.0
