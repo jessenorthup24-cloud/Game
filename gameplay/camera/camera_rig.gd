@@ -2,12 +2,18 @@ class_name CameraRig
 extends Node3D
 ## Angled top-down diorama camera: lazy yaw follow, look-ahead, pinch zoom, speed zoom-out,
 ## bump shake and Events.camera_focus cinematics.
+## On foot it drops lower behind you at its own fixed distance and turns the way you walk (_follow_walker).
 
 @export var pitch_deg := 55.0
 @export var distance := 26.0
 @export var min_distance := 16.0
 @export var max_distance := 40.0
 @export var fov := 38.0
+
+const FOOT_DIST := 14.0           # on foot: metres back, whatever the driving zoom is pinched to
+const FOOT_PITCH := 40.0
+const FOOT_TURN := 1.3            # rad/s the camera swings at most while you walk sideways to it
+const FOOT_LOOK := 0.0065         # rad per px of a second finger's drag
 
 var target: Node3D
 var camera: Camera3D
@@ -17,6 +23,10 @@ var _look_ahead := Vector3.ZERO
 var _zoom := 26.0
 var _speed_zoom := 0.0
 var _veh_scale := 1.0
+var _foot := 0.0                  # 0 driving .. 1 on foot, eased
+var _foot_zoom := 1.0
+var _look_hold := 0.0             # you turned the camera yourself: leave it there a moment
+var _rest_t := 0.0
 var _shake := 0.0
 var _touches := {}
 var _pinch_d := 0.0
@@ -77,7 +87,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pinch_d = _pinch_distance()
 	elif event is InputEventScreenDrag and _touches.has(event.index):
 		_touches[event.index] = event.position
-		if _touches.size() >= 2:
+		if _touches.size() >= 2 and not target is PlayerWalker:      # on foot two fingers are stick + look
 			var d := _pinch_distance()
 			if _pinch_d > 10.0 and d > 10.0:
 				_zoom = clampf(_zoom * (_pinch_d / d), min_distance, max_distance)
@@ -103,6 +113,29 @@ func _pinch_distance() -> float:
 func _process(delta: float) -> void:
 	_update_transform(delta)
 
+## Turn with someone walking. The stick is read against the camera, so the swing eases off as you get in
+## line with the view: ahead is steady, sideways is an even curve, and walking straight at the camera
+## leaves it be (chasing that would spin for ever). Once you stop, it comes round behind you.
+func _follow_walker(w: PlayerWalker, flat: Vector3, delta: float) -> void:
+	if w.look_dx != 0.0:
+		yaw -= w.look_dx * FOOT_LOOK
+		w.look_dx = 0.0
+		_look_hold = 1.2
+	_look_hold -= delta
+	var sp := flat.length()
+	if _look_hold > 0.0 or w.cam_zoom > 1.25:          # (defending: you back off and aim, the view stays)
+		_rest_t = 0.0
+	elif sp > 0.6:
+		_rest_t = 0.0
+		var off := wrapf(atan2(-flat.x, -flat.z) - yaw, -PI, PI)
+		yaw += sin(off) * FOOT_TURN * clampf(sp / 4.0, 0.0, 1.0) * delta
+	elif not w.stick_active and w.face_target == null:
+		_rest_t += delta
+		if _rest_t > 0.35:
+			yaw = GP.damp_angle(yaw, w.global_rotation.y, 2.6 * clampf((_rest_t - 0.35) / 0.4, 0.0, 1.0), delta)
+	yaw = wrapf(yaw, -PI, PI)
+	w.cam_yaw = yaw
+
 func _update_transform(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
 		return
@@ -122,16 +155,12 @@ func _update_transform(delta: float) -> void:
 				want = clampf(pv.model.size.z / 4.2, 0.46, 0.72)   # bikes + rider read better a bit closer
 			_veh_scale = GP.damp(_veh_scale, want, 2.0, delta)
 	elif target is PlayerWalker:
-		# on foot: close in, and swing round behind the way you're walking, like the car camera
 		var w := target as PlayerWalker
 		var flat := Vector3(w.velocity.x, 0, w.velocity.z)
-		vel = flat * 0.6 + w.cam_lead
+		vel = flat * 0.8 + w.cam_lead
 		if delta > 0.0:
-			_veh_scale = GP.damp(_veh_scale, 0.36 * w.cam_zoom, 2.5, delta)
-			var ws := flat.length()
-			if ws > 1.2 and w.cam_zoom < 1.25:           # (not while defending: you strafe and aim then)
-				var k := clampf((ws - 1.2) / 3.0, 0.0, 1.0)
-				yaw = GP.damp_angle(yaw, atan2(-flat.x, -flat.z), 1.3 * k, delta)
+			_foot_zoom = GP.damp(_foot_zoom, w.cam_zoom, 2.5, delta)
+			_follow_walker(w, flat, delta)
 	# lazy yaw follow while moving forward (vehicles only: spd stays 0 on foot)
 	if delta > 0.0:
 		var move_k := clampf((spd - 1.5) / 7.0, 0.0, 1.0)
@@ -146,10 +175,13 @@ func _update_transform(delta: float) -> void:
 		focus = GP.damp_v3(focus, tpos, 10.0, delta)
 		focus.y = GP.damp(focus.y, tpos.y, 4.0, delta)
 		_shake = move_toward(_shake, 0.0, delta * 1.6)
+		_foot = move_toward(_foot, 1.0 if target is PlayerWalker else 0.0, delta / 0.7)
 	var fwd_bias := Basis(Vector3.UP, yaw) * Vector3(0, 0, -2.0)
 	var f := focus + _look_ahead + fwd_bias
 	var dist := _zoom * _veh_scale * (1.0 + 0.14 * _speed_zoom)
-	var pitch := deg_to_rad(pitch_deg)
+	var foot := smoothstep(0.0, 1.0, _foot)
+	dist = lerpf(dist, FOOT_DIST * _foot_zoom, foot)
+	var pitch := deg_to_rad(lerpf(pitch_deg, FOOT_PITCH, foot))
 	var cam_yaw := yaw
 	# cinematic blend
 	if _cine_target != null:

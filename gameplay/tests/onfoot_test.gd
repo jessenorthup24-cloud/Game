@@ -40,8 +40,10 @@ func _physics_process(delta: float) -> void:
 					_end("could not get out")
 					return
 				print("[foot] got out at ", walker.global_position.snapped(Vector3(0.1, 0.1, 0.1)))
-				_phase = "find"
-				_t = 0.0
+				_phase = "stick"
+				_stick_test()
+		"stick":
+			pass
 		"find":
 			var id: String = OS.get_environment("ERRAND") if OS.get_environment("ERRAND") != "" else KINDS[_which]
 			if not errands.force_giver(id, walker.global_position):
@@ -127,6 +129,67 @@ func _physics_process(delta: float) -> void:
 	if _log_t <= 0.0 and walker and _phase == "carry" and not errands.active.is_empty():
 		_log_t = 3.0
 		print("[foot] t=%.0f at %s held=%d goal=%s done=%d/%d" % [_t, walker.global_position.snapped(Vector3(0.1, 0.1, 0.1)), errands._held.size(), str(_goal), errands.active.get("count", 0), errands.active.get("total", 0)])
+
+## Real touches on the floating stick. Whichever way the thumb is pushed, you must move that way on the
+## screen for as long as it is held, while the camera turns; and it must end up behind you once you stop.
+func _stick_test() -> void:
+	var bad := ""
+	var _open := GP.nearest_road(Vector3(200, 0, -168)) + Vector3.UP * 0.3      # wide open: the airfield
+	for deg in [0, 45, 90, 135, 180, -135, -90, -45]:          # 0 = up the screen, 90 = right
+		walker.global_position = _open
+		walker.velocity = Vector3.ZERO
+		await _ticks(5)
+		var push := Vector2.UP.rotated(deg_to_rad(deg)) * PlayerWalker.STICK
+		var home := Vector2(360, 1200)
+		var yaw0 := cam.yaw
+		var turned := 0.0
+		_finger(true, home)
+		_finger_drag(home + push)
+		var worst := 0.0
+		for i in 90:
+			await _ticks(1)
+			turned += rad_to_deg(wrapf(cam.yaw - yaw0, -PI, PI))
+			yaw0 = cam.yaw
+			if i < 15 or walker.is_on_wall() or Vector2(walker.velocity.x, walker.velocity.z).length() < 1.0:
+				continue                                                # getting going / leaning on something
+			var c := cam.camera
+			var local := c.global_basis.inverse() * walker.velocity          # x right, y up the screen
+			worst = maxf(worst, absf(rad_to_deg(Vector2(local.x, -local.y / sin(-c.global_rotation.x)).angle_to(push))))
+		_finger(false, home + push)
+		await _ticks(150)
+		var behind := rad_to_deg(absf(wrapf(cam.yaw - walker.global_rotation.y, -PI, PI)))
+		print("[foot] stick %4d deg: off by at most %.0f, camera turned %.0f, then %.0f from behind" % [deg, worst, turned, behind])
+		if worst > 20.0:
+			bad += " stick %d went %.0f deg off;" % [deg, worst]
+		if absi(deg) == 90 and absf(turned) < 60.0:
+			bad += " camera did not follow a turn;"
+		if behind > 15.0:
+			bad += " camera not behind after %d;" % deg
+	if bad != "":
+		_end(bad)
+		return
+	_phase = "find"
+	_t = 0.0
+
+func _ticks(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+		await get_tree().process_frame
+
+func _finger(down: bool, p: Vector2) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = 0
+	e.pressed = down
+	e.position = p
+	walker._unhandled_input(e)
+	cam._unhandled_input(e)
+
+func _finger_drag(p: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = 0
+	e.position = p
+	walker._unhandled_input(e)
+	cam._unhandled_input(e)
 
 func _walk_to(_d: float) -> Vector2:
 	if _goal == null:

@@ -1370,7 +1370,7 @@ func _on_foot_changed(on: bool) -> void:
 		_hide_interact()
 		if not Game.has_meta("foot_tip"):
 			Game.set_meta("foot_tip", true)
-			show_hint("Drag anywhere to walk. Look for townsfolk with a ! for errands", "touch-hold", 6.0)
+			show_hint("Drag anywhere to walk, further to run. A second finger looks around. Townsfolk with a ! have errands", "touch-hold", 6.0)
 	_layout_foot()
 
 func _tick_foot(_delta: float) -> void:

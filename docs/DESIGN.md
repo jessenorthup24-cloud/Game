@@ -39,7 +39,7 @@ for a Lantern Night that was cancelled six years ago without anyone telling them
 Tone: short lines, dry jokes, sincere underneath. Nobody is mean. Walter is remembered with fondness, never with gloom.
 
 ## Controls
-Hold to drive, slide to steer, let go to stop. Back and Honk bottom right. **Get out** when stopped: drag to walk, drag far to run.
+Hold to drive, slide to steer, let go to stop. Back and Honk bottom right. **Get out** when stopped: drag to walk, drag far to run. Up on the stick is always up the screen (read against the camera every frame); the camera turns to follow and settles behind you; a second finger looks around. Whatever stands between the camera and you dissolves (`gameplay/camera/see_through.gd`).
 Tap the minimap for the big map; tap a pin to set a waypoint. Arrow priority: job or errand, then your waypoint, then the story.
 Android Back closes only the top layer (`UIKit.OVERLAY_GROUP`), and leaves the game from the title.
 

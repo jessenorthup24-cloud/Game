@@ -44,6 +44,12 @@ func _ready() -> void:
 	add_child(cam)
 	cam.set_target(player)
 
+	if town:
+		var st := SeeThrough.new()
+		st.name = "SeeThrough"
+		add_child(st)
+		st.setup(town, cam)
+
 	jobs = preload("res://gameplay/jobs/job_manager.gd").new()
 	jobs.name = "JobManager"
 	add_child(jobs)
@@ -190,6 +196,7 @@ func get_out() -> void:
 	out.y = player.global_position.y + 0.1
 	walker.global_position = out
 	walker.rotation.y = player.rotation.y
+	walker.cam_yaw = cam.yaw
 	if player.rider:
 		player.rider.visible = false       # the rider is you
 	cam.set_target(walker, false)

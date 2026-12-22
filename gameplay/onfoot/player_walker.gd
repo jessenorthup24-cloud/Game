@@ -1,7 +1,9 @@
 class_name PlayerWalker
 extends CharacterBody3D
-## The player on foot. Touch anywhere and drag to walk that way (screen-relative, like a floating
-## joystick); drag further to jog. Same person as the rider on two-wheelers.
+## The player on foot. Touch anywhere and drag to walk that way, like a floating joystick; drag further
+## to run. Up on the stick is always up the screen: directions are read against where the camera faces
+## right now, every frame, never against where it faced earlier. CameraRig turns to follow, and a second
+## finger dragged sideways looks around. Same person as the rider on two-wheelers.
 ## Interacts are driven by main.gd / the HUD: talk to people, pick up and drop errand items.
 
 const WALK := 2.6
@@ -19,8 +21,8 @@ var carry_slow := 0.8            # walk speed multiplier while carrying (heavy t
 ## while using it (a Vector3, or null to face where we walk).
 var tool_id := ""
 var face_target: Variant = null
-var _ref_yaw := 0.0
-var _ref_locked := false
+var cam_yaw := 0.0               # CameraRig keeps this at the way it faces
+var look_dx := 0.0               # sideways drag of a second finger, px; CameraRig takes it
 var cam_zoom := 1.0              # the follow camera pulls back for wider activities (defending)
 var cam_lead := Vector3.ZERO     # look this way a bit (towards the zombies), m/s-ish like velocity
 var shove := Vector3.ZERO        # knockback (a zombie's swat), decays quickly
@@ -86,7 +88,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			stick_active = true
 		elif not event.pressed and event.index == _touch:
 			release_touch()
-	elif event is InputEventScreenDrag and event.index == _touch:
+	elif event is InputEventScreenDrag and event.index != _touch:
+		if stick_active:
+			look_dx += event.relative.x
+	elif event is InputEventScreenDrag:
 		stick_pos = event.position
 		var d := stick_pos - stick_origin
 		if d.length() > STICK * 1.25:      # floating stick: the ring follows a thumb that overshoots
@@ -120,22 +125,12 @@ func _physics_process(delta: float) -> void:
 	elif input_enabled:
 		var s := stick_vector()
 		if s.length() > 0.0:
-			# The camera swings round behind you as you walk (like it does in a car). Directions are
-			# read against where the camera was facing when you put your thumb down, so holding the
-			# stick still walks a straight line instead of curling round with the camera.
-			if not _ref_locked:
-				var cam := get_viewport().get_camera_3d()
-				_ref_yaw = cam.global_rotation.y if cam else 0.0
-				_ref_locked = true
-			dir = Basis(Vector3.UP, _ref_yaw) * Vector3(s.x, 0, -s.y)
+			dir = Basis(Vector3.UP, cam_yaw) * Vector3(s.x, 0, -s.y)
 			amt = s.length()
-		else:
-			_ref_locked = false
 	var speed := 0.0
 	if amt > 0.02:
-		speed = lerpf(WALK * 0.5, WALK, clampf(amt / 0.6, 0.0, 1.0))
-		if amt > 0.85:
-			speed = RUN
+		# a stroll near the middle, easing up to a run at the rim
+		speed = lerpf(WALK * 0.5, WALK, clampf(amt / 0.5, 0.0, 1.0)) + (RUN - WALK) * smoothstep(0.55, 0.9, amt)
 		if carrying:
 			speed *= carry_slow
 	var want := dir.normalized() * speed if speed > 0.0 else Vector3.ZERO

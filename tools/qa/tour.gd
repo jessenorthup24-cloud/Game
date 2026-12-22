@@ -212,6 +212,19 @@ func _ready() -> void:
 			for n in get_tree().root.get_children():
 				if n is StoryScene:
 					n._tap()
+	if _want("walk"):
+		# the walking camera: open lawn, by a shop, behind a house, under trees; ahead, sideways, back
+		main.town.set_time_of_day(0.45)
+		main.get_out()
+		var at := {"lawn": Vector3(-30, 0.3, 0), "shop": Vector3(-49, 0.3, 27), "shop_front": Vector3(37, 0.3, -42), "house": main.town.spots.house[3].pos + Vector3(0, 0.3, 0), "harbor": Vector3(64, 0.3, 142)}
+		for k in at:
+			main.walker.global_position = at[k]
+			for q in 4:
+				main.cam.yaw = q * PI * 0.5
+				main.walker.rotation.y = main.cam.yaw
+				await _frames(35)
+				await _shot("walk_%s_%d" % [k, q])
+		main.walker.global_position = at.lawn
 	if _want("foot"):
 		main.get_out()
 		await _frames(60)
