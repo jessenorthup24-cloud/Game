@@ -455,6 +455,7 @@ func _plan(type: String, start: Dictionary, districts: Array) -> Dictionary:
 
 func _add_offer(offer: Dictionary) -> void:
 	offers.append(offer)
+	_clear_parked(offer.pos)             # never a pin on top of a parked car
 	var col: Color = TYPES[offer.type].col
 	var pin := Markers.pin(offer.icon, col, "+%d" % offer.coins)
 	add_child(pin)
@@ -1251,6 +1252,8 @@ func _return_parked() -> void:
 		if GP.flat_dist(n3.global_position, me) < 45.0:
 			continue
 		if not active.is_empty() and active.get("target") is Vector3 and GP.flat_dist(n3.global_position, active.target) < 9.0:
+			continue
+		if offers.any(func(o): return GP.flat_dist(n3.global_position, o.pos) < 9.0):
 			continue
 		n3.visible = true
 		if n3 is CollisionObject3D:

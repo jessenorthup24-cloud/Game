@@ -80,26 +80,22 @@ jobs:
         if: steps.secrets.outputs.ok == 'true'
         run: |
           ./godot --headless --import --path . || true
-          timeout 900 ./godot --headless --path . --fixed-fps 60 res://gameplay/tests/JobTest.tscn 2>&1 | tee job_test.log | grep -E '^\[test\]|^\[job\] COMPLETED' || true
-          grep -q '^\[test\] ALL JOBS OK' job_test.log
+          tools/qa/ci_test.sh test JobTest 60 900 'ALL JOBS OK' '^\[test\]|^\[job\] COMPLETED'
 
       - name: On-foot test (get out, errand, get back in, mansion)
         if: steps.secrets.outputs.ok == 'true'
         run: |
-          timeout 600 ./godot --headless --path . --fixed-fps 30 res://gameplay/tests/OnFootTest.tscn 2>&1 | tee foot_test.log | grep -E '^\[foot\] (ALL|FAILED|got|errand|mansion)' || true
-          grep -q '^\[foot\] ALL OK' foot_test.log
+          tools/qa/ci_test.sh foot OnFootTest 30 600 'ALL OK' '^\[foot\] (ALL|FAILED|got|errand|mansion)'
 
       - name: Story test (every step of the story, start to finish)
         if: steps.secrets.outputs.ok == 'true'
         run: |
-          STORY=1 timeout 600 ./godot --headless --path . --fixed-fps 60 res://gameplay/tests/StoryTest.tscn 2>&1 | tee story_test.log | grep -E '^\[story\] (ALL|FAIL)' || true
-          grep -q '^\[story\] ALL OK' story_test.log
+          STORY=1 tools/qa/ci_test.sh story StoryTest 60 600 'ALL OK'
 
       - name: Clip test (nothing in town is walk-through)
         if: steps.secrets.outputs.ok == 'true'
         run: |
-          timeout 600 ./godot --headless --path . --fixed-fps 60 res://gameplay/tests/ClipTest.tscn 2>&1 | tee clip_test.log | grep -E '^\[clip\] (ALL|FAIL)' || true
-          grep -q '^\[clip\] ALL OK' clip_test.log
+          tools/qa/ci_test.sh clip ClipTest 60 600 'ALL OK'
 
       - name: Import & export
         if: steps.secrets.outputs.ok == 'true'

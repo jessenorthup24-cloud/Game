@@ -4,3 +4,5 @@
 /tools/qa/out/
 export_credentials.cfg
 *.keystore
+
+*_test.log

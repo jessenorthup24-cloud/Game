@@ -1248,8 +1248,12 @@ func _parked_cars() -> void:
 		if i % 3 == 2:
 			i += 1
 			continue
-		_vehicle(node, PARKED[rng.randi() % PARKED.size()], s.pos, s.yaw, 1.0, true)
+		var model: String = PARKED[rng.randi() % PARKED.size()]
 		i += 1
+		# no parking at bus stops: a car beside the shelter left a gap that looked passable and wasn't
+		if town.spots.get("bus_stop", []).any(func(b): return GP.flat_dist(b.pos, s.pos) < 12.0):
+			continue
+		_vehicle(node, model, s.pos, s.yaw, 1.0, true)
 
 # =====================================================================
 # trees, bushes, grass, rocks
