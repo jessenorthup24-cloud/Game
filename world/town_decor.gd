@@ -656,6 +656,9 @@ func _vehicle(parent: Node3D, vid: String, pos: Vector3, yaw: float, scale: floa
 			first = false
 		var s := aabb.size * scale
 		_box_body(parent, Vector3(s.x * 0.9, s.y, s.z * 0.9), pos + (aabb.get_center() * scale).rotated(Vector3.UP, yaw), yaw)
+		# traffic steers round parked cars (TrafficManager)
+		n.add_to_group("road_obstacle")
+		n.set_meta("half", Vector2(s.x, s.z) * 0.5)
 	return n
 
 # =====================================================================

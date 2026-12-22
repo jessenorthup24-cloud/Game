@@ -9,8 +9,8 @@ extends Node3D
 ## Zombies are the Quaternius zombie characters (Citizen with a zombie stem), rising out of the
 ## ground and going poof in a puff of smoke when tagged out.
 
-const SPAWN_MIN := 20.0
-const SPAWN_MAX := 30.0
+const SPAWN_MIN := 14.0         # close enough to see them climb out on a phone screen
+const SPAWN_MAX := 22.0
 const DOOR_REACH := 1.5
 const SHOVE_REACH := 1.25
 const KNOCK_DAMAGE := 5.0
@@ -58,8 +58,30 @@ func setup(errands: Node, active: Dictionary) -> void:
 		npc.global_position = gp + (a.along as Vector3) * 1.6 + (a.into as Vector3) * 0.4
 	_find_spawn_points()
 	_update_label()
+	_mood(true)
+	break_t = 3.5            # let the fog roll in before the first ones climb out
+
+## The event's mood: the streets empty, a green-tinted fog rolls in, and it all lifts afterwards.
+var _mood_on := false
+func _mood(on: bool) -> void:
+	if on == _mood_on:
+		return
+	_mood_on = on
+	var main: Node = er.main
+	if main.traffic and main.traffic.has_method("pause_traffic"):
+		main.traffic.pause_traffic(on)
+	if main.peds and main.peds.has_method("pause_crowd"):
+		main.peds.pause_crowd(on)
+	var town: Node = main.town
+	if town and town.has_method("set_spooky"):
+		var from: float = town.spooky
+		var tw: Tween = town.create_tween()       # lives on the town: keeps going after this job is gone
+		tw.tween_method(func(v: float) -> void: town.set_spooky(v), from, 1.0 if on else 0.0, 3.0 if on else 4.0).set_trans(Tween.TRANS_SINE)
+	if on:
+		GP.sfx("zombie_groan_2", home, -4.0, 0.7)
 
 func cleanup() -> void:
+	_mood(false)
 	for z in zombies:
 		if is_instance_valid(z.body):
 			z.body.queue_free()
@@ -185,8 +207,9 @@ func _spawn_zombie() -> void:
 	body.rotation.y = atan2(-to.x, -to.z)
 	cit.position.y = -1.7
 	var tw := cit.create_tween()
-	tw.tween_property(cit, "position:y", 0.0, 1.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	VehicleFX.poof(self, at + Vector3.UP * 0.2, Color(0.55, 0.42, 0.3, 0.85), 0.8, 12)
+	tw.tween_interval(0.35)
+	tw.tween_property(cit, "position:y", 0.0, 1.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_ground_burst(at)
 	GP.sfx("zombie_rise", at, -6.0, randf_range(0.9, 1.1))
 	var hp_max := 2.0 + tier * 0.5
 	zombies.append({"body": body, "cit": cit, "hp": hp_max, "state": "rise", "t": 1.1,
@@ -203,6 +226,8 @@ func _physics_process(delta: float) -> void:
 		if not is_instance_valid(z.body):
 			zombies.erase(z)          # tagged out and gone
 			continue
+		if z.state == "dead":
+			continue                  # tumbling (a RigidBody3D now)
 		var b: CharacterBody3D = z.body
 		z.t = float(z.t) - delta
 		match z.state:
@@ -349,11 +374,10 @@ func _damage(z: Dictionary, dmg: float, push: Vector3) -> void:
 		return
 	z.hp = float(z.hp) - dmg
 	var b: CharacterBody3D = z.body
-	var col: Color = gun.col
-	VehicleFX.poof(self, b.global_position + Vector3.UP * 1.1, Color(col.r, col.g, col.b, 0.9), 0.35, 6)
+	_goo(b.global_position + Vector3.UP * 1.1, Vector3(push.x, 0, push.z).normalized(), 1.0 if float(z.hp) > 0.0 else 1.8)
 	GP.sfx("dart_hit", b.global_position, -6.0, randf_range(0.9, 1.2))
 	if float(z.hp) <= 0.0:
-		_tag_out(z)
+		_tag_out(z, push)
 		return
 	z.state = "hit"
 	z.t = 0.35
@@ -374,24 +398,230 @@ func _burst(at: Vector3) -> void:
 		if c.distance_to(at) <= float(gun.splash):
 			_damage(z, float(gun.dmg), c - at)
 
-## Tagged out: they flop over and go poof into a puff of smoke and sparkles.
-func _tag_out(z: Dictionary) -> void:
+## Tagged out: the zombie goes limp and is thrown by the hit (a tumbling physics body playing the
+## Death flop), lands, then fades out in a puff of smoke and sparkles.
+func _tag_out(z: Dictionary, push := Vector3.ZERO) -> void:
 	z.state = "dead"
 	tagged += 1
 	var b: CharacterBody3D = z.body
 	var cit: Citizen = z.cit
-	var l := cit.play_once("Death", 1.5)
-	var tw := b.create_tween()
-	tw.tween_interval(clampf(l * 0.8, 0.4, 1.0))
+	cit.play_once("Death", 1.6)
+	var rb := RigidBody3D.new()
+	rb.collision_layer = 0
+	rb.collision_mask = GP.LAYER_WORLD
+	rb.mass = 40.0
+	rb.physics_material_override = PhysicsMaterial.new()
+	rb.physics_material_override.bounce = 0.25
+	rb.physics_material_override.friction = 0.9
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.3
+	cap.height = 1.5
+	cs.shape = cap
+	cs.position.y = 0.8
+	rb.add_child(cs)
+	add_child(rb)
+	rb.global_transform = b.global_transform
+	var gx := cit.global_transform
+	b.remove_child(cit)
+	rb.add_child(cit)
+	cit.global_transform = gx
+	b.queue_free()
+	z.body = rb
+	var dir := Vector3(push.x, 0, push.z)
+	dir = dir.normalized() if dir.length() > 0.01 else -rb.global_transform.basis.z
+	rb.apply_central_impulse((dir * randf_range(3.5, 5.5) + Vector3.UP * randf_range(3.0, 4.5)) * rb.mass)
+	rb.angular_velocity = Vector3.UP.cross(dir).normalized() * randf_range(4.0, 7.0) + Vector3(0, randf_range(-2, 2), 0)
+	var tw := rb.create_tween()
+	tw.tween_interval(1.7)
 	tw.tween_callback(func() -> void:
-		if not is_instance_valid(b):
+		if not is_instance_valid(rb):
 			return
-		var p := b.global_position + Vector3.UP * 0.5
+		var p := rb.global_position + Vector3.UP * 0.4
 		VehicleFX.poof(self, p, Color(0.8, 0.95, 0.8, 0.95), 1.0, 18)
 		VehicleFX.sparkle(self, p + Vector3.UP * 0.5, Color(1.0, 0.85, 0.4), 10)
 		GP.sfx("zombie_poof", p, -4.0, randf_range(0.9, 1.15))
-		b.queue_free())
+		rb.queue_free())
 	er._announce(true)
+
+# ------------------------------------------------------------------ effects
+## Green goo: blobs fly off the hit and leave a splat on the ground that fades.
+func _goo(at: Vector3, dir: Vector3, amount: float) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.amount = int(14 * amount)
+	p.lifetime = 0.7
+	p.explosiveness = 0.95
+	var sm := SphereMesh.new()
+	sm.radius = 0.06
+	sm.height = 0.12
+	sm.radial_segments = 6
+	sm.rings = 3
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.45, 0.95, 0.25)
+	m.emission_enabled = true
+	m.emission = Color(0.25, 0.7, 0.1)
+	m.roughness = 0.2
+	sm.material = m
+	p.mesh = sm
+	p.direction = dir + Vector3.UP * 0.5
+	p.spread = 55.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 5.0 * amount
+	p.gravity = Vector3(0, -14, 0)
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.6
+	add_child(p)
+	p.global_position = at
+	p.emitting = true
+	get_tree().create_timer(1.2).timeout.connect(p.queue_free)
+	# the splat on the ground
+	var sp := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = randf_range(0.35, 0.6) * amount
+	cm.bottom_radius = cm.top_radius
+	cm.height = 0.01
+	cm.radial_segments = 10
+	sp.mesh = cm
+	var sm2 := StandardMaterial3D.new()
+	sm2.albedo_color = Color(0.4, 0.85, 0.2, 0.85)
+	sm2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm2.roughness = 0.15
+	sp.material_override = sm2
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sp)
+	sp.global_position = Vector3(at.x, home.y + 0.06, at.z) + dir * randf_range(0.6, 1.4)
+	sp.scale = Vector3(1.0, 1.0, randf_range(0.6, 1.0))
+	sp.rotation.y = randf() * TAU
+	var tw := sp.create_tween()
+	tw.tween_interval(3.5)
+	tw.tween_property(sm2, "albedo_color:a", 0.0, 1.5)
+	tw.tween_callback(sp.queue_free)
+
+## A zombie bursting out of the ground: a dark crack, clods of earth, a puff of dust.
+func _ground_burst(at: Vector3) -> void:
+	var hole := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.75
+	cm.bottom_radius = 0.75
+	cm.height = 0.01
+	cm.radial_segments = 9
+	hole.mesh = cm
+	var hm := StandardMaterial3D.new()
+	hm.albedo_color = Color(0.22, 0.16, 0.12, 0.95)
+	hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hole.material_override = hm
+	hole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(hole)
+	hole.global_position = at + Vector3.UP * 0.06
+	hole.scale = Vector3.ONE * 0.1
+	var tw := hole.create_tween()
+	tw.tween_property(hole, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(4.0)
+	tw.tween_property(hm, "albedo_color:a", 0.0, 1.0)
+	tw.tween_callback(hole.queue_free)
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.amount = 16
+	p.lifetime = 0.9
+	p.explosiveness = 0.9
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.14, 0.1, 0.12)
+	var dm := StandardMaterial3D.new()
+	dm.albedo_color = Color(0.4, 0.3, 0.2)
+	bm.material = dm
+	p.mesh = bm
+	p.direction = Vector3.UP
+	p.spread = 40.0
+	p.initial_velocity_min = 3.0
+	p.initial_velocity_max = 6.0
+	p.gravity = Vector3(0, -16, 0)
+	p.angular_velocity_min = -400
+	p.angular_velocity_max = 400
+	add_child(p)
+	p.global_position = at + Vector3.UP * 0.2
+	get_tree().create_timer(0.3).timeout.connect(func() -> void:
+		if is_instance_valid(p):
+			p.emitting = true)
+	get_tree().create_timer(1.8).timeout.connect(p.queue_free)
+	VehicleFX.poof(self, at + Vector3.UP * 0.3, Color(0.55, 0.45, 0.35, 0.85), 1.0, 14)
+	GP.sfx("zombie_rise", at, -4.0, randf_range(0.85, 1.1))
+
+## A bright, colourful flash at the muzzle: a starburst in the blaster's colour plus confetti sparks.
+func _muzzle_flash(at: Vector3, dir: Vector3) -> void:
+	var col: Color = gun.col
+	var flash := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.7, 0.7) * float(gun.size)
+	flash.mesh = qm
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	fm.albedo_texture = _star_tex()
+	fm.albedo_color = col.lightened(0.3)
+	flash.material_override = fm
+	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(flash)
+	flash.global_position = at + dir * 0.15
+	flash.rotation.z = randf() * TAU
+	var tw := flash.create_tween()
+	tw.tween_property(flash, "scale", Vector3.ONE * 1.6, 0.08)
+	tw.parallel().tween_property(fm, "albedo_color:a", 0.0, 0.1)
+	tw.tween_callback(flash.queue_free)
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.amount = 10
+	p.lifetime = 0.35
+	p.explosiveness = 1.0
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.05, 0.05, 0.05)
+	var pm := StandardMaterial3D.new()
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.vertex_color_use_as_albedo = true
+	bm.material = pm
+	p.mesh = bm
+	p.direction = dir
+	p.spread = 30.0
+	p.initial_velocity_min = 3.0
+	p.initial_velocity_max = 7.0
+	p.gravity = Vector3(0, -4, 0)
+	var g := Gradient.new()
+	g.set_color(0, Color("#ffe66d"))
+	g.add_point(0.33, col)
+	g.add_point(0.66, Color("#ff6f9c"))
+	g.set_color(g.get_point_count() - 1, Color("#7dd3fc"))
+	p.color_initial_ramp = g
+	add_child(p)
+	p.global_position = at
+	p.emitting = true
+	get_tree().create_timer(0.6).timeout.connect(p.queue_free)
+	var light := OmniLight3D.new()
+	light.light_color = col.lightened(0.2)
+	light.light_energy = 3.0
+	light.omni_range = 3.5
+	add_child(light)
+	light.global_position = at
+	get_tree().create_timer(0.06).timeout.connect(light.queue_free)
+
+static var _star: Texture2D
+static func _star_tex() -> Texture2D:
+	if _star:
+		return _star
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var v := Vector2(x - n / 2.0 + 0.5, y - n / 2.0 + 0.5) / (n / 2.0)
+			var r := v.length()
+			var a := atan2(v.y, v.x)
+			var spikes := 0.35 + 0.65 * pow(absf(cos(a * 3.0)), 6.0)       # six-point star
+			var k := clampf(1.0 - r / spikes, 0.0, 1.0)
+			k = k * k + clampf(1.0 - r * 2.2, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(k, 0.0, 1.0)))
+	_star = ImageTexture.create_from_image(img)
+	return _star
 
 # ------------------------------------------------------------------ the borrowed blaster
 func _fire(delta: float) -> void:
@@ -408,6 +638,17 @@ func _fire(delta: float) -> void:
 		if d < bd:
 			bd = d
 			best = z
+	# the camera leans a little towards the nearest zombie so the fight isn't under the banner
+	var lead := Vector3.ZERO
+	var nd := 24.0
+	for z in zombies:
+		if z.state == "walk" or z.state == "knock" or z.state == "hit" or z.state == "rise":
+			var dv: Vector3 = (z.body as Node3D).global_position - w.global_position
+			dv.y = 0.0
+			if dv.length() < nd:
+				nd = dv.length()
+				lead = dv.limit_length(6.0) * 1.1
+	w.cam_lead = w.cam_lead.lerp(lead, 1.0 - exp(-2.0 * delta))
 	if best.is_empty():
 		w.face_target = null
 		return
@@ -433,13 +674,15 @@ func _fire(delta: float) -> void:
 		node.look_at(muzzle + dir, Vector3.UP)
 		darts.append({"node": node, "vel": dir * float(gun.speed), "life": float(gun.range) * 1.25 / float(gun.speed), "hits": []})
 	GP.sfx("dart_boom" if float(gun.splash) > 0.0 else "dart_pew", muzzle, -6.0 if n == 1 else -3.0, randf_range(0.95, 1.12))
-	VehicleFX.poof(self, muzzle, Color(1, 1, 1, 0.7), 0.18, 4)
+	_muzzle_flash(muzzle, base_dir)
 	if w.avatar and w.velocity.length() < 0.4:
 		w.avatar.play_once("Shoot_OneHanded", 2.4, 0.25)
+
 
 # ------------------------------------------------------------------ the end
 func _win() -> void:
 	won = true
+	_mood(false)
 	a.count = waves.size()
 	# keep the tip honest: par is "time", so a well-defended home beats it and a battered one doesn't
 	a.par = 1e9 if hp >= 75.0 else -1.0
@@ -447,6 +690,7 @@ func _win() -> void:
 
 func _lose() -> void:
 	lost = true
+	_mood(false)
 	for z in zombies:
 		if z.state != "dead" and is_instance_valid(z.cit):
 			(z.cit as Citizen).cheer()

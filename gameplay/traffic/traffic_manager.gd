@@ -58,6 +58,7 @@ func target_count() -> int:
 	return n / 2 if Game.settings.get("quality", "high") == "low" else n   # battery saver: half the traffic
 
 func _physics_process(delta: float) -> void:
+	_refresh_obstacles(delta)
 	if player == null or _pts.is_empty() or not enabled:
 		return
 	_spawn_t -= delta
@@ -103,6 +104,10 @@ func _spawn(i: int) -> void:
 		return      # still loading in the background
 	var nbrs: Array = _adj[i]
 	var j: int = nbrs[_rng.randi() % nbrs.size()]
+	var start := _lane_point(i, j, true)
+	for o in _obstacles:
+		if is_instance_valid(o) and GP.flat_dist((o as Node3D).global_position, start) < 7.0:
+			return          # don't pop into existence on top of a parked car
 	var body := AnimatableBody3D.new()
 	body.sync_to_physics = false
 	body.collision_layer = GP.LAYER_TRAFFIC
@@ -180,7 +185,7 @@ func _desired_speed(c: Dictionary) -> float:
 	rel.y = 0
 	var ahead := rel.dot(fwd)
 	var side := absf(rel.dot(Vector3(-fwd.z, 0, fwd.x)))
-	if ahead > 0.0 and ahead < look + player.half_length() and side < 2.8:
+	if ahead > 0.0 and ahead < look + player.half_length() and side < 2.8 and not GP.on_foot:   # parked: they drive round
 		want = minf(want, maxf(0.0, (ahead - c.len * 0.5 - player.half_length() - 2.0) * 0.8))
 	# other cars ahead in our lane
 	if c.blocked < 4.0:
@@ -200,6 +205,48 @@ func _desired_speed(c: Dictionary) -> float:
 					want = minf(want, maxf(0.0, (ah - (c.len + o.len) * 0.5 - 2.0) * 0.8))
 	return want
 
+## Parked cars, errand trucks and your own parked car: steer out round them like a real driver.
+var _obstacles: Array = []
+var _obst_t := 0.0
+
+func _refresh_obstacles(delta: float) -> void:
+	_obst_t -= delta
+	if _obst_t > 0.0:
+		return
+	_obst_t = 1.5
+	_obstacles.clear()
+	for o in get_tree().get_nodes_in_group("road_obstacle"):
+		if o is Node3D and (o as Node3D).is_visible_in_tree():
+			_obstacles.append(o)
+
+## A point to aim at that passes beside the nearest obstacle in our path, or null if the way is clear.
+func _dodge_point(c: Dictionary, pos: Vector3, fwd: Vector3) -> Variant:
+	var right := Vector3(-fwd.z, 0, fwd.x)
+	var my_half := 1.0
+	var best: Variant = null
+	var best_ah := INF
+	var list: Array = _obstacles.duplicate()
+	if GP.on_foot and is_instance_valid(player):
+		list.append(player)          # your car, parked while you walk
+	for o in list:
+		if not is_instance_valid(o):
+			continue
+		var on: Node3D = o
+		var r := on.global_position - pos
+		r.y = 0.0
+		var ah := r.dot(fwd)
+		var half: Vector2 = on.get_meta("half", Vector2(1.0, 2.3)) if on != player else Vector2(1.0, player.half_length())
+		if ah < -half.y or ah > 16.0 + c.speed:
+			continue
+		var sd := r.dot(right)
+		var clear := half.x + my_half + 0.7
+		if absf(sd) >= clear or ah >= best_ah:
+			continue
+		best_ah = ah
+		var side := -signf(sd) if absf(sd) > 0.05 else -1.0     # pass on the far side (towards the centre line)
+		best = pos + fwd * maxf(ah + half.y + c.len * 0.5, 4.0) + right * (sd + side * clear)
+	return best
+
 func _drive(c: Dictionary, delta: float) -> void:
 	var n: Node3D = c.node
 	if not is_instance_valid(n):
@@ -211,6 +258,15 @@ func _drive(c: Dictionary, delta: float) -> void:
 			c.erase("corner")
 		else:
 			tgt = c.corner
+	var fwd0 := -n.global_transform.basis.z
+	fwd0.y = 0.0
+	var dodge: Variant = _dodge_point(c, pos, fwd0.normalized())
+	c.dodging = dodge != null
+	if dodge != null:
+		tgt = dodge
+		if GP.flat_dist(pos, c.target) < 2.5:
+			_next_node(c)
+			return
 	var to := tgt - pos
 	to.y = 0
 	if to.length() < 2.5 and not c.has("corner"):
@@ -220,6 +276,8 @@ func _drive(c: Dictionary, delta: float) -> void:
 	var yaw_err := wrapf(want_yaw - n.rotation.y, -PI, PI)
 	var turn_slow := clampf(1.0 - absf(yaw_err) * 0.8, 0.35, 1.0)
 	var desired: float = c.desired * turn_slow
+	if c.get("dodging", false):
+		desired = minf(desired, 4.5)        # ease off while pulling out round something
 	if desired < 0.3:
 		c.blocked += delta
 	else:
@@ -259,6 +317,18 @@ func _on_honk(pos: Vector3) -> void:
 		get_tree().create_timer(0.45).timeout.connect(func():
 			if is_instance_valid(n):
 				n.call("friendly_honk"))
+
+## Empty the streets for a while (zombie events): cars shrink away and none spawn until resumed.
+func pause_traffic(on: bool) -> void:
+	enabled = not on
+	if on:
+		for c in cars:
+			var n: Node3D = c.node
+			if is_instance_valid(n):
+				var tw := n.create_tween()
+				tw.tween_property(n, "scale", Vector3.ONE * 0.01, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+				tw.tween_callback(n.queue_free)
+		cars.clear()
 
 func clear_all() -> void:
 	for c in cars:

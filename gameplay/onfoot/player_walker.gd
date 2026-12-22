@@ -20,6 +20,7 @@ var carry_slow := 0.8            # walk speed multiplier while carrying (heavy t
 var tool_id := ""
 var face_target: Variant = null
 var cam_zoom := 1.0              # the follow camera pulls back for wider activities (defending)
+var cam_lead := Vector3.ZERO     # look this way a bit (towards the zombies), m/s-ish like velocity
 var shove := Vector3.ZERO        # knockback (a zombie's swat), decays quickly
 var _tool_att: Node3D
 var stick_active := false
@@ -30,7 +31,7 @@ var kmh := 0.0
 
 func _ready() -> void:
 	collision_layer = GP.LAYER_PLAYER
-	collision_mask = GP.LAYER_WORLD | GP.LAYER_TRAFFIC
+	collision_mask = GP.LAYER_WORLD | GP.LAYER_TRAFFIC | GP.LAYER_PLAYER   # incl. your own parked car
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.32
@@ -52,17 +53,18 @@ func equip(id: String) -> void:
 	if id == "":
 		return
 	_tool_att = avatar.attach_to_hand(Gear.tool_model(id), "Fist.R", id != "axe")
-	avatar.hold_pose = "Shoot_OneHanded" if id != "axe" else ""
-	avatar.hold_at = 0.6
+	avatar.aim_arm = id != "axe"         # blaster arm stays up and forward while the legs walk
 
 func unequip() -> void:
 	tool_id = ""
 	face_target = null
+	cam_lead = Vector3.ZERO
 	if _tool_att and is_instance_valid(_tool_att):
 		_tool_att.queue_free()
 	_tool_att = null
 	if avatar:
 		avatar.hold_pose = ""
+		avatar.aim_arm = false
 
 ## World position of the held tool's business end (blaster muzzle), for spawning darts.
 func muzzle() -> Vector3:

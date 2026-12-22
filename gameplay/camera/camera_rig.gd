@@ -125,7 +125,7 @@ func _update_transform(delta: float) -> void:
 	elif target is PlayerWalker:
 		# on foot: close in, and keep the heading fixed so "drag up" always walks up the screen
 		var w := target as PlayerWalker
-		vel = Vector3(w.velocity.x, 0, w.velocity.z) * 0.6
+		vel = Vector3(w.velocity.x, 0, w.velocity.z) * 0.6 + w.cam_lead
 		if delta > 0.0:
 			_veh_scale = GP.damp(_veh_scale, 0.36 * w.cam_zoom, 2.5, delta)
 	# lazy yaw follow while moving forward (vehicles only: spd stays 0 on foot)

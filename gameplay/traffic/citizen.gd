@@ -127,6 +127,42 @@ func play_once(name: String, speed := 1.0, max_len := -1.0) -> float:
 	_one_shot = l if max_len < 0.0 else minf(l, max_len)
 	return _one_shot
 
+## Aim with the right arm whatever the legs are doing: the arm bones are held in the shooting pose
+## (sampled from Shoot_OneHanded) on top of the walk / run / idle cycle.
+var aim_arm := false:
+	set(v):
+		aim_arm = v
+		if v:
+			_build_arm_pose()
+var _arm_pose := {}            # bone index -> Quaternion
+const ARM_BONES := ["Shoulder.R", "UpperArm.R", "LowerArm.R", "Fist.R"]
+
+func _build_arm_pose() -> void:
+	if anim == null or not anim.has_animation("Shoot_OneHanded"):
+		return
+	var sks := find_children("*", "Skeleton3D", true, false)
+	if sks.is_empty():
+		return
+	_sk = sks[0]
+	var a := anim.get_animation("Shoot_OneHanded")
+	var t := a.length * 0.6
+	_arm_pose.clear()
+	for bn in ARM_BONES:
+		var bi := _sk.find_bone(bn)
+		if bi < 0:
+			continue
+		for ti in a.get_track_count():
+			if a.track_get_type(ti) == Animation.TYPE_ROTATION_3D and str(a.track_get_path(ti)).ends_with(":" + bn):
+				_arm_pose[bi] = a.rotation_track_interpolate(ti, t)
+	if not anim.mixer_applied.is_connected(_apply_arm):
+		anim.mixer_applied.connect(_apply_arm)
+
+func _apply_arm() -> void:
+	if not aim_arm or _sk == null:
+		return
+	for bi in _arm_pose:
+		_sk.set_bone_pose_rotation(bi, _arm_pose[bi])
+
 ## Hold `pose` (an animation name) frozen at `at` (0..1) while standing; "" lets go.
 var hold_pose := ""
 var hold_at := 0.5

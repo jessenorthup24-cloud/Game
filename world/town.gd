@@ -295,6 +295,35 @@ func _apply_lighting() -> void:
 	if kit_mat:
 		kit_mat.emission_energy_multiplier = 0.25 + night * 1.6 + dusk * 0.3
 	env.glow_intensity = 0.4 + night * 0.4
+	if spooky > 0.0:
+		_apply_spooky()
+
+## 0..1: the zombie-event mood (DefendJob eases it in and out): thick low fog, a sickly green glow
+## over the sun, sky and shadows.
+var spooky := 0.0
+var _fog_base := Vector2.ZERO
+func set_spooky(v: float) -> void:
+	if _fog_base == Vector2.ZERO:
+		_fog_base = Vector2(env.fog_depth_begin, env.fog_depth_end)
+	spooky = clampf(v, 0.0, 1.0)
+	_apply_lighting()
+	if spooky <= 0.0:
+		env.fog_depth_begin = _fog_base.x
+		env.fog_depth_end = _fog_base.y
+
+func _apply_spooky() -> void:
+	var g := spooky
+	var green := Color(0.55, 1.0, 0.55)
+	sun.light_color = sun.light_color.lerp(green, g * 0.5)
+	sun.light_energy = lerpf(sun.light_energy, 0.7, g)
+	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.5, 0.85, 0.55), g * 0.45)
+	env.fog_light_color = env.fog_light_color.lerp(Color(0.42, 0.62, 0.45), g)
+	sky_mat.sky_top_color = sky_mat.sky_top_color.lerp(Color(0.2, 0.32, 0.25), g)
+	sky_mat.sky_horizon_color = sky_mat.sky_horizon_color.lerp(Color(0.5, 0.75, 0.5), g)
+	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
+	env.fog_depth_begin = lerpf(_fog_base.x, 16.0, g)
+	env.fog_depth_end = lerpf(_fog_base.y, 110.0, g)
+	env.glow_intensity = lerpf(env.glow_intensity, 0.9, g)
 
 # =====================================================================
 # Terrain & sea
@@ -401,13 +430,47 @@ func _build_roads() -> void:
 # =====================================================================
 # Lots (building plots) along roads
 # =====================================================================
+## Where a restoration site actually goes: the layout's spot, nudged off any road its footprint
+## would hang over (and, failing that, a slightly smaller footprint). Cached; every user of a site's
+## position goes through here so lots, spots and the site itself agree.
+var _site_cache := {}
+func site_place(id: String) -> Array:
+	if _site_cache.has(id):
+		return _site_cache[id]
+	var s = L.SITES[id]
+	var p: Vector2 = s[1]
+	var yaw: float = s[2]
+	var fp: Vector2 = s[4]
+	for shrink in 4:
+		for it in 40:
+			var push := Vector2.ZERO
+			var bad := 0
+			for ix in 7:
+				for iz in 7:
+					var lp := Vector2((ix / 6.0 - 0.5) * fp.x, (iz / 6.0 - 0.5) * fp.y)
+					var q: Vector2 = p + lp.rotated(-yaw)
+					var d: float = roads.distance_to_road(q)
+					if d < 1.0:
+						bad += 1
+						var rp: Vector3 = roads.nearest_road_point(Vector3(q.x, 0, q.y))
+						var away := q - Vector2(rp.x, rp.z)
+						push += away.normalized() * (1.0 - d) if away.length() > 0.01 else (p - q).normalized()
+			if bad == 0:
+				_site_cache[id] = [p, fp]
+				return _site_cache[id]
+			p += push.normalized() * 0.5
+		fp *= 0.9
+		p = s[1]
+	_site_cache[id] = [p, fp]
+	return _site_cache[id]
+
 func _blocked_rects() -> Array:
 	var r := []
 	for id in L.SITES:
-		var s = L.SITES[id]
-		var fp: Vector2 = s[4]
+		var sp: Array = site_place(id)
+		var fp: Vector2 = sp[1]
 		var sz: float = max(fp.x, fp.y) + 4.0
-		r.append(Rect2(s[1] - Vector2(sz, sz) * 0.5, Vector2(sz, sz)))
+		r.append(Rect2(sp[0] - Vector2(sz, sz) * 0.5, Vector2(sz, sz)))
 	for k in L.SPECIAL:
 		for e in L.SPECIAL[k]:
 			r.append(Rect2(e[0] - Vector2(20, 20) * 0.5, Vector2(20, 20)))
@@ -493,7 +556,7 @@ func _build_specials() -> void:
 			var p: Vector2 = e[0]
 			var skip := false
 			for id in L.SITES:
-				if (L.SITES[id][1] as Vector2).distance_to(p) < 2.0:
+				if (L.SITES[id][1] as Vector2).distance_to(p) < 2.0 or (site_place(id)[0] as Vector2).distance_to(p) < 2.0:
 					skip = true
 			if not skip:
 				lots.append({"pos": p, "yaw": e[1], "size": Vector2(18, 16), "district": e[2], "kind": kind,
@@ -509,7 +572,8 @@ func _build_sites() -> void:
 	var json := []
 	for id in L.SITES:
 		var s = L.SITES[id]
-		var p: Vector2 = s[1]
+		var sp: Array = site_place(id)
+		var p: Vector2 = sp[0]
 		var n := Node3D.new()
 		n.name = id
 		n.position = Vector3(p.x, 0, p.y)
@@ -517,7 +581,7 @@ func _build_sites() -> void:
 		root.add_child(n)
 		var before := Node3D.new(); before.name = "Before"; n.add_child(before)
 		var after := Node3D.new(); after.name = "After"; n.add_child(after)
-		var fp: Vector2 = s[4]
+		var fp: Vector2 = sp[1]
 		sites[id] = {"id": id, "district": s[0], "pos": n.position, "yaw": s[2], "title": s[3], "node": n,
 			"before": before, "after": after, "restored": false, "footprint": fp, "radius": max(fp.x, fp.y) * 0.5 + 4.0}
 		json.append({"id": id, "district": s[0], "title": s[3], "pos": [p.x, 0, p.y]})

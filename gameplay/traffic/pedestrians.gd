@@ -11,6 +11,19 @@ var player: PlayerVehicle
 var beans: Array = []      # {node, a:Vector3, b:Vector3, t:float, speed, dir, wait, hop_cd}
 var _spots: Array = []
 var _t := 0.0
+var enabled := true
+
+## Townsfolk head indoors (zombie events): everyone fades away, nobody new comes out until resumed.
+func pause_crowd(on: bool) -> void:
+	enabled = not on
+	if on:
+		for b in beans:
+			var n: Node3D = b.node
+			if is_instance_valid(n):
+				var tw := n.create_tween()
+				tw.tween_property(n, "scale", Vector3.ONE * 0.01, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+				tw.tween_callback(n.queue_free)
+		beans.clear()
 var _rng := RandomNumberGenerator.new()
 
 func setup(p: PlayerVehicle) -> void:
@@ -73,6 +86,8 @@ func _process(delta: float) -> void:
 			n.rotation.z = sin(now * 9.0 + b.phase) * 0.09    # bean waddle (citizens have a real walk cycle)
 
 func _manage() -> void:
+	if not enabled:
+		return
 	var pp := player.global_position
 	for b in beans.duplicate():
 		if not is_instance_valid(b.node) or GP.flat_dist(b.node.global_position, pp) > DESPAWN:
@@ -93,6 +108,12 @@ func _manage() -> void:
 		var off := Vector3(_rng.randf_range(-2, 2), 0, _rng.randf_range(-2, 2))
 		var a: Vector3 = s.pos + off - along * _rng.randf_range(2.0, 6.0)
 		var bpt: Vector3 = s.pos + off + along * _rng.randf_range(2.0, 6.0)
+		# only stroll where there's nothing in the way (planters, shelters, benches, walls, cars)
+		var clear := _clear_walk(a, bpt)
+		if clear.is_empty():
+			continue
+		a = clear[0]
+		bpt = clear[1]
 		var n := Markers.bean(-1, 1.0, str(s.get("district", GP.district_at(s.pos))))
 		add_child(n)
 		n.global_position = a
@@ -102,8 +123,38 @@ func _manage() -> void:
 		var tw := n.create_tween()
 		tw.tween_property(n, "scale", Vector3.ONE * 1.3, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
+## A walkable stretch from a toward b: [a, b'] where b' stops short of the first obstacle, or [] if
+## a itself is inside something or the clear stretch is too short to bother walking.
+func _clear_walk(a: Vector3, b: Vector3) -> Array:
+	var space := get_viewport().world_3d.direct_space_state if get_viewport() else null
+	if space == null:
+		return [a, b]
+	var q := PhysicsShapeQueryParameters3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.38
+	cap.height = 1.5
+	q.shape = cap
+	q.collision_mask = GP.LAYER_WORLD | GP.LAYER_PLAYER | GP.LAYER_TRAFFIC
+	q.transform = Transform3D(Basis(), a + Vector3.UP * 0.95)
+	if not space.intersect_shape(q, 1).is_empty():
+		return []
+	q.motion = Vector3(b.x - a.x, 0, b.z - a.z)
+	var r := space.cast_motion(q)
+	var safe: float = r[0] if r.size() > 0 else 1.0
+	if safe < 1.0:
+		b = a + (b - a) * maxf(0.0, safe - 0.6 / maxf((b - a).length(), 0.01))
+	if GP.flat_dist(a, b) < 2.0:
+		return []
+	return [a, b]
+
 func _hop(n: Node3D, offset: Vector3) -> void:
 	var from := n.global_position
+	var c := _clear_walk(from, from + offset * 1.3)     # don't jump into a planter or a wall
+	if c.is_empty():
+		offset = Vector3.ZERO
+	else:
+		var room := GP.flat_dist(from, c[1])
+		offset = offset.normalized() * minf(offset.length(), room)
 	var tw := n.create_tween()
 	tw.tween_method(func(t: float):
 		if is_instance_valid(n):

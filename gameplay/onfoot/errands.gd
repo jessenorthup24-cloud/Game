@@ -181,7 +181,8 @@ func _update_interact() -> void:
 	var kind := ""
 	var label := ""
 	_talk_target = null
-	if w and _held.is_empty():
+	var busy_fighting: bool = not active.is_empty() and active.kind == "defend"
+	if w and _held.is_empty() and not busy_fighting:
 		var best := TALK_RANGE
 		for id in givers:
 			var d: float = GP.flat_dist(givers[id].pos, w.global_position)
@@ -360,7 +361,30 @@ func _hint_once() -> void:
 		"defend": text = "Your blaster aims and fires by itself. Keep the zombies away from the door"
 	Events.hud_hint.emit(text, "touch-hold", 6.0)
 
-## The delivery pile: a pallet stacked neatly with the items, on the pavement beside the giver.
+## Where the delivery was dumped: a good walk down the pavement from where it has to go (each trip
+## should take a few seconds, not one step), preferring the `away` direction. Off the road, clear of
+## things, and at least PILE_MIN_WALK from the drop spot.
+const PILE_MIN_WALK := 10.0
+func _pile_spot(drop: Vector3, away: Vector3) -> Vector3:
+	var gp: Vector3 = active.giver_pos
+	var into: Vector3 = active.into
+	var along: Vector3 = active.along
+	var dir := along if along.dot(away) >= 0.0 else -along
+	var cands := []
+	for d in [12.0, 14.0, 10.5, 16.0]:
+		for s in [1.0, -1.0]:
+			for k in [0.0, 1.2, -0.8, 2.4]:
+				cands.append(gp + dir * s * d + into * k)
+	for c in cands:
+		if GP.flat_dist(c, drop) >= PILE_MIN_WALK and _is_free(c, Vector3(0.7, 0.6, 0.6)) and _off_road(c, 0.9):
+			return _ground(c, gp.y)
+	var best: Vector3 = cands[0]
+	for c in cands:
+		if _off_road(c, 0.9) and GP.flat_dist(c, drop) > GP.flat_dist(best, drop):
+			best = c
+	return _ground(best, gp.y)
+
+## The delivery pile: a pallet stacked neatly with the items, on the pavement down from the giver.
 func _make_pile(at: Vector3, yaw: float) -> void:
 	var pal := ErrandProps.pallet()
 	add_child(pal)
@@ -438,6 +462,8 @@ func _setup_vehicle() -> void:
 	root.add_child(body)
 	active.vehicle = root
 	active.vehicle_model = vm
+	root.add_to_group("road_obstacle")
+	root.set_meta("half", Vector2(vm.size.x, vm.size.z) * 0.5)
 	active.vehicle_body = body
 	active.bed = BEDS.get(vid, {})
 	var rear := center - fwd * half
@@ -446,8 +472,7 @@ func _setup_vehicle() -> void:
 	active.drop = drop
 	_drop_ring(drop, "")
 	# pile on the pavement, on the far side of the giver from the truck
-	var pile_pos := _first_free([gp - fwd * 3.2, gp - fwd * 4.2 + side * 0.4, gp + active.into * 1.6, gp - fwd * 2.2],
-		Vector3(0.7, 0.6, 0.6), atan2(-fwd.x, -fwd.z))
+	var pile_pos := _pile_spot(drop, -fwd)
 	_make_pile(_ground(pile_pos, gp.y), atan2(-fwd.x, -fwd.z))
 	active.props.append(root)
 	var trips := ceili(float(active.total) / float(_cap()))
@@ -470,8 +495,7 @@ func _setup_stock() -> void:
 	active.drop = door
 	var ring := _drop_ring(door, "")
 	ring.scale = Vector3.ONE * 1.15
-	var pile_pos := _first_free([gp - along * 4.0, gp - along * 4.0 - into * 0.8, gp + along * 5.0, gp - into * 1.2 - along * 2.5],
-		Vector3(0.7, 0.6, 0.6), yaw)
+	var pile_pos := _pile_spot(door, -along)
 	_make_pile(_ground(pile_pos, gp.y), yaw)
 	var trips := ceili(float(active.total) / float(_cap()))
 	active.par = 14.0 + trips * (2.0 * GP.flat_dist(pile_pos, door) / 3.0 + 2.5)
@@ -857,7 +881,7 @@ func _tick_errand(delta: float) -> void:
 		"defend":
 			if w.tool_id != str(active.tpl.get("blaster", "popper")):
 				w.equip(str(active.tpl.get("blaster", "popper")))
-			w.cam_zoom = 2.0      # see them coming
+			w.cam_zoom = 1.3      # pulled in a little: it's tense
 		_: _tick_carry(w)
 
 func _tick_carry(w: PlayerWalker) -> void:
