@@ -187,6 +187,14 @@ func _desired_speed(c: Dictionary) -> float:
 	var side := absf(rel.dot(Vector3(-fwd.z, 0, fwd.x)))
 	if ahead > 0.0 and ahead < look + player.half_length() and side < 2.8 and not GP.on_foot:   # parked: they drive round
 		want = minf(want, maxf(0.0, (ahead - c.len * 0.5 - player.half_length() - 2.0) * 0.8))
+	# people in the road: you on foot (traffic never runs you down), and townsfolk crossing
+	for q in PropPhysics.pushers:
+		if q.kind == "car":
+			continue
+		var pr: Vector3 = q.pos - pos
+		var pa := pr.dot(fwd)
+		if pa > 0.0 and pa < look + 1.0 and absf(pr.dot(Vector3(-fwd.z, 0, fwd.x))) < 1.7:
+			want = minf(want, maxf(0.0, (pa - c.len * 0.5 - 1.8) * 0.9))
 	# other cars ahead in our lane
 	if c.blocked < 4.0:
 		for o in cars:

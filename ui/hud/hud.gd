@@ -4,7 +4,7 @@ extends CanvasLayer
 ##   viewpoint_found, vehicle_unlocked, job_started/completed/cancelled, objective_changed, nav_target_changed,
 ##   toast, big_moment, job_offer_nearby, poi_nearby, request_photo_mode, player_vehicle_spawned,
 ##   menu_visibility_changed, hud_hint, coin_burst, speed_changed, drive_distance.
-## Emits: request_accept_job, request_cancel_job, request_open_menu, request_interact, camera_focus.
+## Emits: request_accept_job, request_cancel_job, request_open_menu, request_interact.
 ## Buttons press the input actions "horn" (tap) and "reverse" (hold). The "interact" action accepts the
 ## visible offer / presses the contextual button.
 ## Job dictionaries are read leniently: {id, type, title, description, district, coins, xp, icon} or
@@ -23,6 +23,8 @@ var _level_label: Label
 var _xp_bar: ProgressBar
 var _level_pill: PanelContainer
 var _minimap: HudMinimap
+var _story_target: Variant = null    # where the story wants you (StoryManager)
+var _tut_target: Variant = null      # first-session hint: the nearest job pin
 var _obj_target: Variant = null      # where the current job / errand wants you
 var _wp_check := 0.0
 var _objective: PanelContainer
@@ -87,6 +89,8 @@ func _ready() -> void:
 	_layout.call_deferred()
 	_start_music.call_deferred()
 	_refresh_badge.call_deferred()
+	if Game.first_run and StoryManager.enabled():
+		Game.seen_howto = true          # the story teaches as it goes; the storybook stays in Settings
 	if not Game.seen_howto:
 		# first run (and once for existing players after this update): explain the loop before anything else
 		get_tree().create_timer(0.7).timeout.connect(func() -> void:
@@ -136,6 +140,10 @@ func _build_top() -> void:
 	_xp_bar.max_value = 1.0
 	_xp_bar.step = 0.0
 	_xp_bar.show_percentage = false
+	var track := StyleBoxFlat.new()          # the theme track is dark ink: invisible on this dark pill
+	track.bg_color = Color(1, 1, 1, 0.2)
+	track.set_corner_radius_all(14)
+	_xp_bar.add_theme_stylebox_override("background", track)
 	lv.add_child(_xp_bar)
 	lh.add_child(lv)
 	_level_pill.add_child(lh)
@@ -182,9 +190,81 @@ func _build_objective() -> void:
 	_objective.add_child(h)
 	_objective.visible = false
 	root.add_child(_objective)
+	_build_story_card()
 	_toasts = UIKit.vbox(10)
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_toasts)
+
+## Story mode's "what next", in the objective's place whenever no job or errand is using it.
+var _story_card: Button
+var _story_label: Label
+var _story_icon: TextureRect
+var _story_action := ""
+func _build_story_card() -> void:
+	_story_card = UIKit.button("", "HudButton", "", 92)
+	_story_card.click_sound = "tap"
+	_story_card.squash = 0.96
+	var sb := UIKit.sb("HudCard")
+	sb.border_color = UIKit.CORAL
+	sb.border_width_left = 10
+	for st in ["normal", "hover", "pressed"]:
+		_story_card.add_theme_stylebox_override(st, sb)
+	var m := MarginContainer.new()
+	m.name = "Pad"
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right", "top", "bottom"]:
+		m.add_theme_constant_override("margin_" + side, {"left": 26, "right": 18, "top": 10, "bottom": 12}[side])
+	var h := UIKit.hbox(14)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_story_icon = UIKit.icon_rect("quest-scroll", 64, "color")
+	h.add_child(_story_icon)
+	_story_label = UIKit.label("", "Subheading", HORIZONTAL_ALIGNMENT_LEFT, true)
+	_story_label.add_theme_font_size_override("font_size", 30)
+	_story_label.add_theme_constant_override("line_spacing", -4)
+	_story_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_story_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(_story_label)
+	m.add_child(h)
+	_story_card.add_child(m)
+	_story_card.visible = false
+	_story_card.pressed.connect(func() -> void:
+		if _story_action.begins_with("switch:"):
+			if GP.on_foot:
+				toast("Get back in your car first", "car")
+			else:
+				Events.request_switch_vehicle.emit(_story_action.substr(7))
+		else:
+			Events.request_open_menu.emit("story"))
+	root.add_child(_story_card)
+
+var _story_t := 0.0
+var _hint_held := false
+func _tick_story(delta: float) -> void:
+	_story_t -= delta
+	if _story_t > 0.0:
+		return
+	_story_t = 0.2
+	var m := _main()
+	var st: StoryManager = m.story if m and "story" in m else null
+	var c: Array = st.card() if st else []
+	var show: bool = not c.is_empty() and not (_objective.visible and _objective.modulate.a > 0.05) and not _moment_busy
+	if show:
+		if _story_label.text != c[0]:
+			_story_label.text = c[0]
+			_story_icon.texture = UIKit.icon(c[1], "color")
+		_story_action = c[2]
+		var w := root.get_viewport_rect().size.x - 80.0
+		_story_label.custom_minimum_size.x = w - 140.0
+		var hh := maxf(92.0, _story_label.get_combined_minimum_size().y + 26.0)
+		_story_card.position = _objective.position
+		_story_card.size = Vector2(w, hh)
+	if show != _story_card.visible:
+		_story_card.visible = show
+		if show:
+			UIKit.pop_in(_story_card, 0.0, 0.92)
+	_story_target = st.target if st else null
+	_apply_nav()
 
 func _build_bottom() -> void:
 	_bottom = Control.new()
@@ -386,6 +466,8 @@ var _toasts_y := 300.0
 ## Toasts sit under the objective card when one is showing (they used to draw on top of it).
 func _place_toasts(delta: float) -> void:
 	var want := _toasts_y
+	if _story_card.visible:
+		want = maxf(want, _story_card.position.y + _story_card.size.y + 14.0)
 	if _objective.visible and _objective.modulate.a > 0.05:
 		want = maxf(want, _objective.position.y + _objective.size.y * _objective.scale.y + 14.0)
 	_toasts.position.y = GP.damp(_toasts.position.y, want, 14.0, delta)
@@ -904,6 +986,10 @@ func _next_moment() -> void:
 		_moment_busy = false
 		return
 	_moment_busy = true
+	# a stamp or postcard found in the same breath shows first: the banner would play unseen behind the book
+	await get_tree().process_frame
+	while CollectReveal.is_busy() or StoryScene.is_open():
+		await get_tree().process_frame
 	var m: Array = _moment_queue.pop_front()
 	var vs := root.get_viewport_rect().size
 	var dim := ColorRect.new()
@@ -994,7 +1080,7 @@ const T_WRAP := 7
 const TUTORIAL := {
 	T_DRIVE: ["Touch and hold anywhere to drive", "touch-hold"],
 	T_STEER: ["Slide your thumb left or right to steer", "swipe"],
-	T_FIND: ["Follow the arrow to a glowing job pin", "location"],
+	T_FIND: ["Follow the arrow to your next stop", "location"],
 	T_ACCEPT: ["Tap Accept to take the job", "check"],
 	T_FINISH: ["Follow the arrow to finish the job", "location"],
 	T_TOWN: ["Great! Tap Town to spend your coins", "home"],
@@ -1038,9 +1124,6 @@ func _tutorial_done() -> void:
 	Game.first_run = false
 	Game.mark_dirty()
 	_hide_hint()
-
-func _tutorial_advance() -> void:
-	_tutorial_go(Game.tutorial_step + 1)
 
 func _cheapest_project_cost() -> int:
 	var best := 1 << 30
@@ -1088,8 +1171,11 @@ func _tutorial_tick(delta: float) -> void:
 					if d < bd:
 						bd = d
 						best = o.pos
-				_nav.target = best
-				_minimap.nav_target = best
+				_tut_target = best
+				_apply_nav()
+	elif _tut_target != null:
+		_tut_target = null
+		_apply_nav()
 
 func _on_speed(kmh: float) -> void:
 	if Game.tutorial_step == T_DRIVE and absf(kmh) > 8.0:
@@ -1104,6 +1190,13 @@ func _on_distance(m: float) -> void:
 # ---------------------------------------------------------------- districts & music
 func _process(delta: float) -> void:
 	_check_waypoint(delta)
+	_tick_story(delta)
+	if StoryScene.is_open():
+		_hint.modulate.a = 0.0          # hints wait while people are talking
+		_hint_held = true
+	elif _hint_held:
+		_hint_held = false
+		_hint.modulate.a = 1.0
 	# Director QA: keep the tutorial hint clear of the job offer card.
 	if _hint.visible:
 		var vsz := get_viewport().get_visible_rect().size
@@ -1149,16 +1242,16 @@ func _check_district() -> void:
 			_show_district_card(row.get("name", d.capitalize()))
 			_start_music()
 
+const PLAYLISTS := {
+	"square": ["lofi_cat_caffe", "lofi_a_cup_of_tea", "lofi_florist"],
+	"harbor": ["lofi_oceanside", "lofi_evening", "lofi_a_cup_of_tea"],
+	"farms": ["lofi_countryside", "lofi_florist", "lofi_rainy_forest"],
+	"works": ["lofi_cue", "lofi_cat_caffe", "lofi_bartender"],
+	"airfield": ["lofi_evening", "lofi_oceanside", "lofi_cue"],
+	"night": ["lofi_chill_lofi", "lofi_bartender", "lofi_rainy_forest"],
+}
 func _start_music() -> void:
-	if _night:
-		Audio.playlist(["evening_porch", "sunny_morning"])
-		return
-	var row := Game.find_row("districts", _district)
-	var first: String = row.get("music", "sunny_morning")
-	var others := ["sunny_morning", "harbor_breeze", "evening_porch"]
-	others.erase(first)
-	if Audio.current_music() in ["", "evening_porch"] or not _night:
-		Audio.playlist([first] + others)
+	Audio.playlist(PLAYLISTS["night"] if _night else PLAYLISTS.get(_district, PLAYLISTS["square"]))
 
 func _show_district_card(name: String) -> void:
 	(_district_card.find_child("Name", true, false) as Label).text = name
@@ -1266,6 +1359,11 @@ func _on_foot_btn() -> void:
 
 func _on_foot_changed(on: bool) -> void:
 	_on_foot = on
+	var who: Node3D = _player
+	if on and _main() and _main().walker:
+		who = _main().walker              # the arrow and minimap follow you, not the parked car
+	_minimap.player = who
+	_nav.player = who
 	_horn_btn.visible = not on
 	_rev_btn.visible = not on
 	if on:
@@ -1364,9 +1462,13 @@ func _dialog_pick(i: int) -> void:
 	if cb.is_valid():
 		cb.call(i)
 
-## Objective directions win; otherwise the player's own waypoint from the big map.
+## Objective directions win, then the player's own waypoint from the big map, then the story.
 func _apply_nav() -> void:
-	var t: Variant = _obj_target if _obj_target != null else GP.waypoint
+	var t: Variant = _obj_target
+	if t == null:
+		t = GP.waypoint if GP.waypoint != null else _story_target
+	if t == null and _tut_target != null:
+		t = _tut_target
 	_nav.target = t
 	_minimap.nav_target = t
 	_minimap.waypoint = GP.waypoint

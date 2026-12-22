@@ -28,6 +28,7 @@ static func open(tree: SceneTree) -> HowToPlay:
 
 func _ready() -> void:
 	layer = 40
+	add_to_group(UIKit.OVERLAY_GROUP)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_pages = _build_pages()
 	_was_paused = get_tree().paused
@@ -69,12 +70,12 @@ func _build_pages() -> Array:
 		{"icon": "heart", "title": "Axes, blasters and Squishies",
 			"body": "Some neighbors lend you their axe to fell a few trees for firewood, or their foam blaster to keep zombies off the doorstep (it aims and fires by itself). And 50 Squishies are hiding behind houses and under trees: listen for a squeak, then squish them in the Album."},
 		{"icon": "home", "title": "Spend coins to restore the town",
-			"body": "Tap Town at the bottom left and restore a project, like the Wishing Fountain. Each one brings part of Sunnyside back to life and gives you more Town Spirit. Your family's old mansion on Harbor Road gets rebuilt there too, one stage at a time."},
+			"body": "Tap Town at the bottom left and restore a project, like the Wishing Fountain. Each one brings part of Sunnyside back to life and gives you more Town Spirit. Nan's old house on Harbor Road gets rebuilt there too, one stage at a time."},
 		{"icon": "star", "title": "Grow your Town Level",
 			"body": "Town Spirit raises your Town Level. New levels open new districts: %s, %s, %s and %s. They also put new vehicles in the Garage, and new vehicles unlock new kinds of jobs." % [
 				dn.call("harbor", 3, "Seaside Harbor"), dn.call("farms", 6, "Clover Farms"), dn.call("works", 9, "Ironworks Quarry"), dn.call("airfield", 12, "Skyfield Airfield")]},
 		{"icon": "", "title": "That's the whole loop", "loop": true,
-			"body": "Extras along the way: Wishes are bonus goals worth coins, and hidden stamps and scenic viewpoints fill your Album. No timers and no way to fail, so take it easy."},
+			"body": "Extras along the way: Wishes are bonus goals worth coins, and hidden stamps and scenic viewpoints fill your Album. Clocks only ever add a bonus and there's no way to fail, so take it easy. Follow the story card whenever you want to know what's next."},
 	]
 
 func _build_card() -> void:
@@ -216,7 +217,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		close()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and UIKit.is_top_overlay(self):
 		close()
 
 func close() -> void:

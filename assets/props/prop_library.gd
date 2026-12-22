@@ -28,9 +28,16 @@ static func _load_catalog() -> void:
 			_by_cat[e.category] = []
 		_by_cat[e.category].append(e.name)
 
+## Packs 1-9 ship as "Vung2_Item_002" in some cases and "Vung04_Item_041" in others: accept both.
+static func _real(item: String) -> String:
+	_load_catalog()
+	if _info.has(item) or not item.begins_with("Vung0"):
+		return item
+	return "Vung" + item.substr(5)
+
 static func info(item: String) -> Dictionary:
 	_load_catalog()
-	return _info.get(item, {})
+	return _info.get(_real(item), {})
 
 static func names(category: String) -> Array:
 	_load_catalog()
@@ -45,7 +52,7 @@ static func size(item: String) -> Vector3:
 static func get_mesh(item: String) -> Mesh:
 	if _meshes.has(item):
 		return _meshes[item]
-	var p := "res://assets/props/meshes/%s.res" % item
+	var p := "res://assets/props/meshes/%s.res" % _real(item)
 	var m: Mesh = load(p) if ResourceLoader.exists(p) else null
 	_meshes[item] = m
 	return m

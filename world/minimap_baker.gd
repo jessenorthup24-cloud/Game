@@ -3,7 +3,9 @@ extends RefCounted
 ## Draws a stylised top-down map of the town (water, sand, grass by district, roads, buildings, sites).
 ## Pixel (0,0) = world (-260,-260); size covers TownWorld.MINIMAP_RECT.
 
-static func bake(town: TownWorld, px: int = 512) -> Image:
+## Draws at `supersample` times the size and shrinks it, for smooth edges on the big map.
+static func bake(town: TownWorld, px: int = 1024, supersample := 2) -> Image:
+	px *= supersample
 	var rect: Rect2 = TownWorld.MINIMAP_RECT
 	var s := px / rect.size.x
 	var img := Image.create(px, px, false, Image.FORMAT_RGBA8)
@@ -32,14 +34,18 @@ static func bake(town: TownWorld, px: int = 512) -> Image:
 	# buildings
 	for l in town.lots:
 		_fill_rect_world(img, rect, s, l.pos, l.size - Vector2(2, 2), l.yaw, Color("#fff4e0"))
-	# roads
-	for e in TownLayout.EDGES:
-		var a: Vector2 = TownLayout.NODES[e[0]]
-		var b: Vector2 = TownLayout.NODES[e[1]]
-		var w: float = TownLayout.ROAD_WIDTH[e[2]] + (2.0 if e[2] == "town" else 0.0)
-		var col := Color("#ffffff") if e[2] != "pier" else Color("#c79a6b")
-		_line(img, rect, s, a, b, w + 3.0, Color("#7d8593") if e[2] != "pier" else Color("#8a6a4a"))
-		_line(img, rect, s, a, b, w, col)
+	# roads: every outline first, then every surface, so crossings join up cleanly
+	for top in [false, true]:
+		for e in TownLayout.EDGES:
+			var pier: bool = e[2] == "pier"
+			var w: float = TownLayout.ROAD_WIDTH[e[2]] + (2.0 if not pier else 0.0)
+			var col := Color("#c79a6b") if pier else Color("#ffffff")
+			if not top:
+				w += 3.0
+				col = Color("#8a6a4a") if pier else Color("#7d8593")
+			_line(img, rect, s, TownLayout.NODES[e[0]], TownLayout.NODES[e[1]], w, col)
+	if supersample > 1:
+		img.resize(px / supersample, px / supersample, Image.INTERPOLATE_LANCZOS)
 	return img
 
 static func _to_px(rect: Rect2, s: float, p: Vector2) -> Vector2:
@@ -49,19 +55,12 @@ static func _line(img: Image, rect: Rect2, s: float, a: Vector2, b: Vector2, w: 
 	var pa := _to_px(rect, s, a)
 	var pb := _to_px(rect, s, b)
 	var r := w * s * 0.5
-	var len := pa.distance_to(pb)
-	var steps := int(len) + 1
-	for i in steps + 1:
-		var p := pa.lerp(pb, float(i) / steps)
-		_disc(img, p, r, c)
-
-static func _disc(img: Image, p: Vector2, r: float, c: Color) -> void:
-	var r2 := r * r
-	for y in range(int(p.y - r) - 1, int(p.y + r) + 2):
-		for x in range(int(p.x - r) - 1, int(p.x + r) + 2):
-			if x < 0 or y < 0 or x >= img.get_width() or y >= img.get_height():
-				continue
-			if Vector2(x + 0.5, y + 0.5).distance_squared_to(p) <= r2:
+	var lo := pa.min(pb) - Vector2(r + 1, r + 1)
+	var hi := pa.max(pb) + Vector2(r + 1, r + 1)
+	for y in range(maxi(0, int(lo.y)), mini(img.get_height(), int(hi.y) + 1)):
+		for x in range(maxi(0, int(lo.x)), mini(img.get_width(), int(hi.x) + 1)):
+			var p := Vector2(x + 0.5, y + 0.5)
+			if Geometry2D.get_closest_point_to_segment(p, pa, pb).distance_squared_to(p) <= r * r:
 				img.set_pixel(x, y, c)
 
 static func _fill_rect_world(img: Image, rect: Rect2, s: float, center: Vector2, size: Vector2, yaw: float, c: Color) -> void:

@@ -42,7 +42,6 @@ func _ready() -> void:
 	add_child(camera)
 	camera.current = true
 	_zoom = distance
-	Events.camera_focus.connect(focus_on)
 	Events.camera_showcase.connect(focus_on)
 	Events.player_bumped.connect(func(s): shake(s * 0.35))
 

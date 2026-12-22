@@ -144,9 +144,6 @@ const SOUNDS := {
 	"truck_air_horn_02": "res://assets/audio/horns/truck_air_horn_02.ogg",
 	"truck_horn_long": "res://assets/audio/horns/truck_horn_long.ogg",
 	"vintage_horn": "res://assets/audio/horns/vintage_horn.ogg",
-	"evening_porch": "res://assets/audio/music/evening_porch.ogg",
-	"harbor_breeze": "res://assets/audio/music/harbor_breeze.ogg",
-	"sunny_morning": "res://assets/audio/music/sunny_morning.ogg",
 	"bicycle_brake": "res://assets/audio/others/bicycle_brake.ogg",
 	"bicycle_freewheel_loop": "res://assets/audio/others/bicycle_freewheel_loop.ogg",
 	"bicycle_ride_loop": "res://assets/audio/others/bicycle_ride_loop.ogg",
@@ -238,4 +235,6 @@ const SOUNDS := {
 	"plush_squeak": "res://assets/audio/action/plush_squeak.ogg",
 	"bush_rustle": "res://assets/audio/action/bush_rustle.ogg",
 	"wood_snap": "res://assets/audio/action/wood_snap.ogg",
+	"voice_blip": "res://assets/audio/ui/voice_blip.ogg",
+	"page_scratch": "res://assets/audio/action/bush_rustle.ogg",
 }

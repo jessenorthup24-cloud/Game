@@ -14,13 +14,13 @@ func _ready() -> void:
 	for n in ["coin_pickup", "car_horn_short_01", "bump_01", "country_road_loop"]:
 		if Audio.stream(n) == null:
 			print("MISSING stream ", n)
-	for n in ["click", "level_up", "fanfare", "sunny_morning", "harbor_breeze", "evening_porch"]:
+	for n in ["click", "level_up", "fanfare", "lofi_cat_caffe", "lofi_oceanside", "lofi_chill_lofi"]:
 		if Audio.stream(n) == null:
 			print("MISSING ui/music ", n)
 	Audio.sfx("coin_pickup")
 	Audio.sfx("bump_01", Vector3(3, 0, 0))
 	Audio.ui("click")
-	Audio.playlist(["sunny_morning", "harbor_breeze"])
+	Audio.playlist(["lofi_cat_caffe", "lofi_oceanside"])
 	Audio.ambience("country_road_loop")
 	var lp := Audio.loop_player("police_wail_loop", self)
 	print("loop player ok: ", lp != null)

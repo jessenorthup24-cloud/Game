@@ -115,11 +115,6 @@ func _drop_skids() -> void:
 		_skid_i = (_skid_i + 1) % SKID_MAX
 		_skid_mm.visible_instance_count = maxi(_skid_mm.visible_instance_count, _skid_i if _skid_mm.visible_instance_count < SKID_MAX else SKID_MAX)
 
-func clear_skids() -> void:
-	if _skid_mm:
-		_skid_mm.visible_instance_count = 0
-		_skid_i = 0
-
 ## A cute cloud burst at a world position (vehicle switch, pops).
 static func poof(parent: Node, pos: Vector3, col := Color(1, 1, 1, 0.9), scale_ := 1.0, count := 18) -> void:
 	var p := CPUParticles3D.new()

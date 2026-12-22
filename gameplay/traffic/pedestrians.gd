@@ -52,7 +52,6 @@ func _process(delta: float) -> void:
 	if _t <= 0.0:
 		_t = 1.2
 		_manage()
-	var pp := player.global_position
 	var now := Time.get_ticks_msec() * 0.001
 	for b in beans:
 		var n: Node3D = b.node
@@ -60,14 +59,23 @@ func _process(delta: float) -> void:
 			continue
 		b.hop_cd -= delta
 		# step aside when the car gets close
-		var d := GP.flat_dist(n.global_position, pp)
-		if d < 3.2 and b.hop_cd <= 0.0 and player.kmh > 3.0:
-			b.hop_cd = 1.5
-			var away := n.global_position - pp
-			away.y = 0
-			away = away.normalized() * 2.2 if away.length() > 0.01 else Vector3.RIGHT * 2.2
-			_hop(n, away)
+		var q := PropPhysics.incoming(n.global_position, 0.7) if b.hop_cd <= 0.0 else {}
+		if not q.is_empty():
+			b.hop_cd = 0.8
+			var f: Vector3 = (q.vel as Vector3).normalized()
+			var side := Vector3(-f.z, 0, f.x)
+			var off := (n.global_position - (q.pos as Vector3)).dot(side)
+			_hop(n, side * (1.0 if off >= 0.0 else -1.0) * (float(q.hw) + 1.4 - absf(off)))
 			continue
+		# you're standing in the way: wait a moment, then turn back
+		if GP.on_foot:
+			var me := GP.actor_pos(player)
+			var ahead := (b.b if b.dir > 0 else b.a) as Vector3 - n.global_position
+			ahead.y = 0.0
+			if GP.flat_dist(me, n.global_position) < 0.95 and ahead.dot(me - n.global_position) > 0.0 and b.wait <= 0.0:
+				b.wait = 1.2
+				b.dir = -b.dir
+				continue
 		if b.wait > 0.0:
 			b.wait -= delta
 			n.rotation.z = 0.0
@@ -117,6 +125,8 @@ func _manage() -> void:
 		var n := Markers.bean(-1, 1.0, str(s.get("district", GP.district_at(s.pos))))
 		add_child(n)
 		n.global_position = a
+		if n is Citizen:
+			n.be_solid()
 		var bean := {"node": n, "a": a, "b": bpt, "dir": 1, "speed": _rng.randf_range(0.9, 1.5), "wait": _rng.randf_range(0.0, 2.0), "hop_cd": 0.0, "phase": _rng.randf() * TAU}
 		beans.append(bean)
 		n.scale = Vector3.ONE * 0.01

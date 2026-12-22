@@ -62,6 +62,7 @@ var _obj_t := 0.0
 var _rng := RandomNumberGenerator.new()
 var _reward_cfg := {}
 var force_types: Array = []
+var story_type := ""            # story mode wants one of these on the board (StoryManager)
 var _titles := {}
 var _icons := {}    # tests/debug: override vehicle roles
 
@@ -128,6 +129,12 @@ func _on_vehicle_changed() -> void:
 func _ensure_offers() -> void:
 	var allowed := allowed_types()
 	var tries := 0
+	if story_type != "" and allowed.has(story_type) and not offers.any(func(o): return o.type == story_type):
+		for i in 10:
+			var so := _make_offer(story_type)
+			if not so.is_empty():
+				_add_offer(so)
+				break
 	while offers.size() < MIN_OFFERS + (1 if allowed.size() > 2 else 0) and tries < 12:
 		tries += 1
 		# favour types not currently on the board
@@ -145,7 +152,6 @@ func _ensure_offers() -> void:
 			offer = _make_offer("parcel" if _rng.randf() < 0.6 else "taxi")
 		if not offer.is_empty():
 			_add_offer(offer)
-	Events.job_offers_changed.emit()
 
 func _make_offer(type: String) -> Dictionary:
 	var districts := GP.unlocked_districts()
@@ -466,6 +472,7 @@ func _spawn_offer_props(offer: Dictionary) -> Array:
 			var b := Markers.bean()
 			add_child(b)
 			b.global_position = p + Vector3(1.8, 0, 0)
+			_solid(b)
 			_face(b, player.global_position)
 			out.append(b)
 		"tow":
@@ -477,6 +484,16 @@ func _spawn_offer_props(offer: Dictionary) -> Array:
 			mdl.rotation.y = plan.start_yaw
 			mdl.set_hazard(true)
 			out.append(mdl)
+			var body := StaticBody3D.new()       # solid until you hook it up
+			body.name = "Solid"
+			body.collision_layer = GP.LAYER_WORLD
+			var cs := CollisionShape3D.new()
+			var bx := BoxShape3D.new()
+			bx.size = Vector3(mdl.size.x * 0.9, mdl.size.y, mdl.size.z * 0.92)
+			cs.shape = bx
+			cs.position = Vector3(mdl.center.x, mdl.size.y * 0.5, mdl.center.z)
+			body.add_child(cs)
+			mdl.add_child(body)
 			var s := Markers.smoke()
 			s.amount = 8
 			s.scale_amount_min = 0.25
@@ -746,6 +763,8 @@ func _on_job_begin(props: Array) -> void:
 			if not props.is_empty():
 				_tow_car = props[0]
 				(_tow_car as VehicleModel).set_hazard(true)
+				if _tow_car.has_node("Solid"):
+					_tow_car.get_node("Solid").queue_free()
 				for c in _tow_car.get_children():
 					if c is CPUParticles3D:
 						c.emitting = false
@@ -782,6 +801,7 @@ func _on_stage_enter(_i: int, st: Dictionary) -> void:
 			_face(b, st.pos)
 			_pop_in(b)
 			b.set_meta("home", b.global_position)
+			_solid(b)
 			_kids.append(b)
 	if st.get("riders", false):
 		for k in _rng.randi_range(1, 3):
@@ -792,6 +812,7 @@ func _on_stage_enter(_i: int, st: Dictionary) -> void:
 			_pop_in(b)
 			_job_props.append(b)
 			b.set_meta("rider", true)
+			_solid(b)
 	if st.get("npc", false):
 		var b := Markers.bean()
 		add_child(b)
@@ -803,6 +824,7 @@ func _on_stage_enter(_i: int, st: Dictionary) -> void:
 		ic.position.y = 2.3
 		_job_props.append(b)
 		b.set_meta("npc", true)
+		_solid(b)
 	if st.get("smoke", false) and _smoke == null:
 		_smoke = Markers.smoke()
 		add_child(_smoke)
@@ -929,6 +951,8 @@ func _toss(c: Node3D, to: Vector3) -> void:
 func _hop_into_car(b: Node3D) -> void:
 	if not is_instance_valid(b):
 		return
+	if b is Citizen:
+		(b as Citizen).be_solid(false)
 	var from := b.global_position
 	var tw := b.create_tween()
 	tw.tween_method(func(t: float):
@@ -937,6 +961,10 @@ func _hop_into_car(b: Node3D) -> void:
 	, 0.0, 1.0, 0.5)
 	tw.parallel().tween_property(b, "scale", Vector3.ONE * 0.1, 0.5).set_ease(Tween.EASE_IN)
 	tw.tween_callback(b.queue_free)
+
+func _solid(b: Node3D) -> void:
+	if b is Citizen:
+		(b as Citizen).be_solid()
 
 func _wander_off(b: Node3D, to: Vector3) -> void:
 	_face(b, to)
@@ -1016,6 +1044,7 @@ func _physics_process(delta: float) -> void:
 	_refresh_t -= delta
 	if _refresh_t <= 0.0:
 		_refresh_t = 4.0
+		_return_parked()
 		if active.is_empty():
 			_ensure_offers()
 	_rotate_t += delta
@@ -1026,7 +1055,7 @@ func _physics_process(delta: float) -> void:
 		var far_d := 0.0
 		for o in offers:
 			var d := GP.flat_dist(o.pos, player.global_position)
-			if d > far_d and d > 80.0:
+			if d > far_d and d > 80.0 and o.type != story_type:
 				far_d = d
 				far_id = o.id
 		if far_id != "":
@@ -1147,6 +1176,10 @@ func _animate_kids(_delta: float) -> void:
 		var home: Vector3 = k.get_meta("home")
 		var near := GP.flat_dist(player.global_position, home) < 16.0
 		var y := absf(sin(t * 7.0 + i * 1.3)) * 0.4 if near else 0.0
+		var clear := PropPhysics.push_out(home, 0.4, true)      # shuffle back from the van's bumper
+		if clear != home:
+			home = clear
+			k.set_meta("home", home)
 		k.global_position = Vector3(home.x, home.y + y, home.z)
 		if near:
 			_face(k, player.global_position)
@@ -1196,15 +1229,6 @@ func _clear_parked(at: Vector3) -> void:
 	var parked := town.find_child("ParkedCars", true, false)
 	if parked == null:
 		return
-	var me := GP.actor_pos(null)
-	for n in _towed.duplicate():
-		if is_instance_valid(n) and GP.flat_dist((n as Node3D).global_position, me) > 45.0 and GP.flat_dist((n as Node3D).global_position, at) > 9.0:
-			(n as Node3D).visible = true
-			if n is CollisionObject3D:
-				(n as CollisionObject3D).collision_layer = GP.LAYER_WORLD
-			elif n.has_meta("half"):
-				n.add_to_group("road_obstacle")
-			_towed.erase(n)
 	for c in parked.get_children():
 		var n3 := c as Node3D
 		if n3 == null or not n3.visible or GP.flat_dist(n3.global_position, at) > 8.0:
@@ -1215,3 +1239,22 @@ func _clear_parked(at: Vector3) -> void:
 		if n3.is_in_group("road_obstacle"):
 			n3.remove_from_group("road_obstacle")
 		_towed.append(n3)
+
+## Put towed cars back once you're well away and no job stage needs the spot.
+func _return_parked() -> void:
+	var me := GP.actor_pos(player)
+	for n in _towed.duplicate():
+		if not is_instance_valid(n):
+			_towed.erase(n)
+			continue
+		var n3 := n as Node3D
+		if GP.flat_dist(n3.global_position, me) < 45.0:
+			continue
+		if not active.is_empty() and active.get("target") is Vector3 and GP.flat_dist(n3.global_position, active.target) < 9.0:
+			continue
+		n3.visible = true
+		if n3 is CollisionObject3D:
+			(n3 as CollisionObject3D).collision_layer = GP.LAYER_WORLD
+		if n3.has_meta("half"):
+			n3.add_to_group("road_obstacle")
+		_towed.erase(n)

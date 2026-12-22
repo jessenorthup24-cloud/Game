@@ -9,11 +9,13 @@ extends CanvasLayer
 
 const PAGE := Color("#fff6e3")
 const COVER := Color("#8c4a2f")
+const GRID_TOP := 118.0
 const SLOT := Color("#ead9b8")
 
 static var _queue: Array = []
 static var _showing: CollectReveal = null
 
+var _ui: Control            # carries the game's theme (fonts!) to everything in here
 var _book: Control
 var _page: Control
 var _can_close := false
@@ -25,6 +27,10 @@ static func stamp(id: String, host: Node) -> void:
 
 static func postcard(id: String, photo: String, host: Node) -> void:
 	_enqueue({"kind": "postcard", "id": id, "photo": photo}, host)
+
+## True while a find is on screen or waiting its turn (HUD banners hold back until the book closes).
+static func is_busy() -> bool:
+	return (_showing != null and is_instance_valid(_showing)) or not _queue.is_empty()
 
 static func _enqueue(job: Dictionary, host: Node) -> void:
 	if host == null or not host.is_inside_tree():
@@ -40,6 +46,11 @@ func _ready() -> void:
 	layer = 58
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("collect_reveal")
+	add_to_group(UIKit.OVERLAY_GROUP)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _can_close and UIKit.is_top_overlay(self):
+		_close()
 
 func _run(job: Dictionary) -> void:
 	_showing = self
@@ -47,6 +58,11 @@ func _run(job: Dictionary) -> void:
 	if DisplayServer.get_name() != "headless" and not get_tree().paused:
 		get_tree().paused = true
 		_paused_here = true
+	_ui = Control.new()
+	_ui.theme = UIKit.THEME
+	_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_ui)
 	var vs := get_viewport().get_visible_rect().size
 	var dim := ColorRect.new()
 	dim.color = Color(0.1, 0.08, 0.14, 0.0)
@@ -55,18 +71,23 @@ func _run(job: Dictionary) -> void:
 	dim.gui_input.connect(func(e: InputEvent):
 		if _can_close and ((e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed)):
 			_close())
-	add_child(dim)
+	_ui.add_child(dim)
 	create_tween().tween_property(dim, "color:a", 0.55, 0.25)
 	var bw := minf(vs.x - 48.0, 640.0)
-	# tall enough for the page's grid: stamps 4 across, postcards 2 across in 3 rows
-	var bh := (bw * 0.62 + 150.0) if job.kind == "stamp" else minf(vs.y * 0.68, bw * 1.45)
+	# just tall enough for the page's grid: stamps 4 across in 2 rows, postcards 2 across in 3
+	var grid_w := bw - 32.0 - 46.0
+	var bh := 32.0 + GRID_TOP + 26.0
+	if job.kind == "stamp":
+		bh += (grid_w - 42.0) / 4.0 * 1.18 * 2.0 + 14.0
+	else:
+		bh = minf(vs.y * 0.72, bh + (grid_w - 14.0) / 2.0 * 0.72 * 3.0 + 28.0)
 	_book = Control.new()
 	_book.size = Vector2(bw, bh)
 	_book.position = (vs - _book.size) * 0.5 + Vector2(0, 20)
 	_book.pivot_offset = _book.size * 0.5
 	_book.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_book.visible = false
-	add_child(_book)
+	_ui.add_child(_book)
 	var cover := Panel.new()
 	cover.add_theme_stylebox_override("panel", _box(COVER, 26, 10, Color(0, 0, 0, 0.35), 18))
 	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -93,10 +114,11 @@ func _run(job: Dictionary) -> void:
 	_can_close = true
 	var hint := UIKit.label("Tap to close", "Caption", HORIZONTAL_ALIGNMENT_CENTER)
 	hint.position = Vector2(0, _book.position.y + _book.size.y + 18)
-	hint.size = Vector2(vs.x, 30)
+	hint.size = Vector2(vs.x, 34)
+	hint.add_theme_color_override("font_color", Color.WHITE)
 	hint.modulate = Color(1, 1, 1, 0)
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(hint)
+	_ui.add_child(hint)
 	create_tween().tween_property(hint, "modulate:a", 0.85, 0.3)
 	get_tree().create_timer(2.6, true).timeout.connect(_close)
 
@@ -113,17 +135,17 @@ func _pop_book() -> void:
 func _title(text: String, sub: String) -> void:
 	var t := UIKit.label(text, "Subheading", HORIZONTAL_ALIGNMENT_CENTER)
 	t.position = Vector2(0, 16)
-	t.size = Vector2(_page.size.x, 40)
+	t.size = Vector2(_page.size.x, 48)
 	t.add_theme_color_override("font_color", UIKit.INK)
 	_page.add_child(t)
 	var s := UIKit.label(sub, "Caption", HORIZONTAL_ALIGNMENT_CENTER)
-	s.position = Vector2(0, 58)
-	s.size = Vector2(_page.size.x, 28)
+	s.position = Vector2(0, 66)
+	s.size = Vector2(_page.size.x, 34)
 	s.add_theme_color_override("font_color", Color(UIKit.INK, 0.6))
 	_page.add_child(s)
 
 ## Slot rects in a grid filling the page below the title.
-func _grid(n: int, cols: int, aspect: float, top := 100.0) -> Array:
+func _grid(n: int, cols: int, aspect: float, top := GRID_TOP) -> Array:
 	var rows := ceili(float(n) / cols)
 	var pad := 18.0
 	var area := Vector2(_page.size.x - pad * 2 - 10, _page.size.y - top - pad)
@@ -200,22 +222,25 @@ func _stamp(id: String) -> void:
 	var ct := create_tween()
 	ct.tween_property(counter, "scale", Vector2(1.25, 1.25), 0.1)
 	ct.tween_property(counter, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK)
-	var nm := UIKit.label(row.get("name", "Stamp"), "Small", HORIZONTAL_ALIGNMENT_CENTER)
-	nm.position = Vector2(0, _book.position.y - 50)
+	var nm := UIKit.label(row.get("name", "Stamp"), "Heading", HORIZONTAL_ALIGNMENT_CENTER)
+	nm.position = Vector2(0, bp.y - 62)
 	nm.size = Vector2(get_viewport().get_visible_rect().size.x, 40)
 	nm.add_theme_color_override("font_color", Color.WHITE)
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(nm)
+	_ui.add_child(nm)
 	if cnt.y > 0 and cnt.x >= cnt.y:
 		await get_tree().create_timer(0.45, true).timeout
-		var done := UIKit.label("Page complete!", "Subheading", HORIZONTAL_ALIGNMENT_CENTER)
-		done.add_theme_color_override("font_color", Color("#ffc145"))
-		done.position = Vector2(0, _book.position.y + _book.size.y * 0.5 - 30)
+		var done := UIKit.label("Page complete!", "Heading", HORIZONTAL_ALIGNMENT_CENTER)
+		done.add_theme_color_override("font_color", UIKit.GOLD)
+		done.add_theme_color_override("font_outline_color", UIKit.INK)
+		done.add_theme_constant_override("outline_size", 18)
+		done.add_theme_font_size_override("font_size", 68)
+		done.position = Vector2(0, _book.position.y + _book.size.y * 0.5 - 6)
 		done.size = Vector2(get_viewport().get_visible_rect().size.x, 60)
 		done.pivot_offset = done.size * 0.5
 		done.scale = Vector2(0.2, 0.2)
 		done.rotation = -0.1
-		add_child(done)
+		_ui.add_child(done)
 		create_tween().tween_property(done, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_confetti(done.global_position + done.size * 0.5)
 	await get_tree().create_timer(0.3, true).timeout
@@ -291,7 +316,7 @@ func _postcard(id: String, photo: String) -> void:
 	cap.offset_top = -32
 	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(cap)
-	add_child(pc)
+	_ui.add_child(pc)
 	pc.position = Vector2(-10, -10)
 	pc.size = vs + Vector2(20, 54)
 	var mid := Vector2(vs.x * 0.7, vs.x * 0.7 * 0.62 + 44)
@@ -304,7 +329,7 @@ func _postcard(id: String, photo: String) -> void:
 	if _closing:
 		return
 	# 2) the book pops up behind it on the postcard page
-	move_child(pc, get_child_count() - 1)
+	_ui.move_child(pc, _ui.get_child_count() - 1)
 	_title("Postcards", "%d of %d views" % [Game.viewpoints.size(), vps.size()])
 	var per_page := 6
 	var first := (idx / per_page) * per_page
@@ -366,7 +391,7 @@ func _postcard(id: String, photo: String) -> void:
 	# tabs over the new photo's corners
 	var tabs := Control.new()
 	tabs.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(tabs)
+	_ui.add_child(tabs)
 	_corner_tabs(Rect2(dest, target.size), tabs)
 	_confetti(dest + target.size * 0.5)
 	await get_tree().create_timer(0.3, true).timeout
@@ -414,7 +439,7 @@ func _confetti(at: Vector2) -> void:
 	g.colors = PackedColorArray([Color("#ff6f9c"), Color("#ffc145"), Color("#4cc9a6"), Color("#6aa7ff")])
 	p.color_initial_ramp = g
 	p.position = at
-	add_child(p)
+	_ui.add_child(p)
 	p.emitting = true
 	get_tree().create_timer(1.2, true).timeout.connect(p.queue_free)
 
@@ -434,7 +459,7 @@ func _close() -> void:
 	_closing = true
 	var t := create_tween().set_parallel()
 	t.tween_property(_book, "scale", Vector2(0.6, 0.6), 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	for c in get_children():
+	for c in _ui.get_children():
 		if c is CanvasItem:
 			t.tween_property(c, "modulate:a", 0.0, 0.2)
 	await t.finished

@@ -22,7 +22,9 @@ static func actor_pos(fallback: Node3D) -> Vector3:
 const LAYER_WORLD := 1        # static town geometry (Agent A default)
 const LAYER_PLAYER := 2
 const LAYER_TRAFFIC := 4
-const LAYER_PROPS := 8         # fences etc.: stop people on foot, but cars smash through (Breakables)
+const LAYER_PROPS := 8         # fences, bins, benches...: stop people on foot, cars send them flying (PropPhysics)
+const LAYER_DEBRIS := 16       # props knocked loose: real rigid bodies
+const LAYER_PEOPLE := 32       # townsfolk and zombies: solid to you on foot; cars never reach them (they hop clear)
 
 const ICON_DIR := "res://gameplay/art/icons/"
 const ICON_SEARCH := [

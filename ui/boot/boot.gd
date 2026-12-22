@@ -19,7 +19,7 @@ func _ready() -> void:
 	var t := create_tween()
 	t.tween_property(_logo, "sun_scale", 1.0, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_logo.intro(0.25)
-	Audio.music("sunny_morning")
+	Audio.music("lofi_a_cup_of_tea")
 	await get_tree().create_timer(2.2).timeout
 	_go()
 

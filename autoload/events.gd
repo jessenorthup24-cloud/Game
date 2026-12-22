@@ -15,7 +15,6 @@ signal viewpoint_found(viewpoint_id: String)
 signal wish_completed(wish_id: String)
 
 # --- Jobs (emitted by gameplay JobManager) ---
-signal job_offers_changed()                               # offers list changed
 signal job_started(job: Dictionary)
 signal job_stage_changed(job: Dictionary)                 # e.g. picked up -> dropoff
 signal job_completed(job: Dictionary, reward: Dictionary) # reward = {coins:int, xp:int, stars:int}
@@ -41,7 +40,6 @@ signal request_photo_mode(on: bool)
 # --- Feedback ---
 signal toast(text: String, icon: String)                  # small non-blocking popup
 signal big_moment(title: String, subtitle: String, icon: String)  # celebration banner
-signal camera_focus(target: Variant, seconds: float)      # Vector3 or Node3D; cinematic look-at
 signal camera_showcase(target: Variant, seconds: float, dist: float, pitch_deg: float)   # same, framed
 
 # --- Context interaction (B emits when the player is near something; C shows a contextual button) ---
@@ -58,7 +56,6 @@ signal drive_distance(meters: float)                      # emitter: B (batched 
 # --- Added by Agent C (UI/Meta) ---
 signal settings_changed()                                 # C (Settings screen) after Game.settings changed; Audio + B re-read
 signal menu_visibility_changed(open: bool)                # C (TownMenu) when the menu opens/closes
-signal stat_changed(key: String, value: float)            # Game.add_stat(); wishes listen
 signal wish_progress(wish_id: String, progress: int, goal: int)  # C (Wishes) progress tick
 signal hud_hint(text: String, icon: String, seconds: float)       # anyone -> HUD small hint pill above bottom bar
 signal coin_burst(screen_pos: Vector2, amount: int)       # anyone -> HUD: coins fly from a screen point to the counter
@@ -69,10 +66,8 @@ signal on_foot_changed(on_foot: bool)                    # main.gd after getting
 signal request_get_out()                                 # HUD -> main
 signal request_get_in()                                  # HUD -> main
 signal request_call_vehicle()                            # HUD -> main: bring the parked vehicle to you
-signal request_talk(npc: Node3D)                         # HUD -> errands/pedestrians
 signal dialog(speaker: String, text: String, choices: Array, cb: Callable)  # anyone -> HUD dialog card
 signal walker_interact_changed(kind: String, label: String)  # errands -> HUD contextual button ("" = none)
 signal request_walker_interact()                         # HUD -> errands (pick up / drop / talk)
-signal errand_changed(errand: Dictionary)                # errands -> HUD (objective)
 signal mansion_stage_built(index: int)                   # Game after a mansion stage is bought
-
+signal errand_completed(id: String)                       # errands, when one is finished and thanked for (story, stats)

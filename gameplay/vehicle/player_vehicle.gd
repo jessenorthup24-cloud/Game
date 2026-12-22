@@ -213,9 +213,6 @@ func release_touch() -> void:
 	_touch_index = -1
 	_touch_steer = 0.0
 
-func is_touch_driving() -> bool:
-	return _touch_index != -1
-
 # ------------------------------------------------------------------ physics
 func _physics_process(delta: float) -> void:
 	if model == null:

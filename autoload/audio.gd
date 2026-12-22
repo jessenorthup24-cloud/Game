@@ -5,7 +5,7 @@ extends Node
 ##   Audio.ui(name)                                            # UI sounds: click, tap, back, open, close, confirm,
 ##                                                             # coin, coin_tick, purchase, level_up, fanfare, sticker,
 ##                                                             # toast, error, photo, wish, pop, xp, unlock, restore, toggle, whoosh
-##   Audio.music(track_name)                                   # crossfade music: sunny_morning, harbor_breeze, evening_porch; "" = fade out
+##   Audio.music(track_name)                                   # crossfade music: any lofi_* track in assets/audio/music; "" = fade out
 ##   Audio.stream(name) -> AudioStream                         # look up a stream by stem (for loops; *_loop stems come back looping)
 ## Extras (added by C):
 ##   Audio.ambience(name, volume_db := -14.0)                  # crossfaded looping bed: "country_road_loop", "city_traffic_loop", "night_street_loop", "" = off

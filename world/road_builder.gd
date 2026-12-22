@@ -184,6 +184,8 @@ func build_meshes(road_mat: Material, walk_mat: Material, plate_mat: Material) -
 			var code := 5.0 if (town and deg >= 3 and e2[2] == "town") else 4.0
 			_quad(st_road, c - s2 * w2 * 0.5, c + s2 * w2 * 0.5, c + d2 * t2 + s2 * w2 * 0.5, c + d2 * t2 - s2 * w2 * 0.5, PATCH_Y,
 				Vector2(0, 0), Vector2(1, 0), Vector2(1, t2), Vector2(0, t2), code, false, w2 * 0.5)
+		if deg == 2 and not pier:
+			_bend(st_road, n)
 		if town:
 			var ph := Geometry2D.convex_hull(plate)
 			_poly(st_plate, ph, PLATE_Y + (0.0 if not pier else 0.0), 0.0)
@@ -198,6 +200,54 @@ func build_meshes(road_mat: Material, walk_mat: Material, plate_mat: Material) -
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		out.append(mi)
 	return out
+
+## Where a road just turns a corner: carry its paint round in an arc, so the edge and centre lines (or
+## the race loop's kerbs) run on without a gap. Laid over the plain asphalt of the junction patch.
+func _bend(st: SurfaceTool, n: String) -> void:
+	var c: Vector3 = node_pos[n]
+	var dirs := []
+	var kinds := []
+	for ei in node_edges[n]:
+		var e = L.EDGES[ei]
+		var other: String = e[1] if e[0] == n else e[0]
+		dirs.append((node_pos[other] - c).normalized())
+		kinds.append(e[2])
+	if kinds[0] == "pier" or kinds[1] == "pier" or _width(kinds[0]) != _width(kinds[1]):
+		return
+	var t: float = trims["%d:%s" % [node_edges[n][0], n]]
+	var w := _width(kinds[0])
+	var code: float = {"town": 0.0, "country": 1.0, "loop": 3.0}[kinds[0]]
+	var p0: Vector3 = c + dirs[0] * t
+	var p1: Vector3 = c + dirs[1] * t
+	var turn: float = (-(dirs[0] as Vector3)).signed_angle_to(dirs[1], Vector3.UP)
+	var steps := maxi(1, int(ceil(absf(turn) / 0.12)))
+	var prev_l := Vector3.ZERO
+	var prev_r := Vector3.ZERO
+	var v := 0.0
+	var prev := p0
+	var centre := Vector3.ZERO
+	var straight := absf(turn) < 0.02
+	if not straight:
+		var into := -(dirs[0] as Vector3)
+		var nrm := Vector3.UP.cross(into) * signf(turn)          # towards the inside of the turn
+		centre = p0 + nrm * (t / tan(absf(turn) * 0.5))
+	for i in steps + 1:
+		var k := float(i) / steps
+		var p := p0.lerp(p1, k)
+		var f := (p1 - p0).normalized()
+		if not straight:
+			p = centre + (p0 - centre).rotated(Vector3.UP, turn * k)
+			f = (-(dirs[0] as Vector3)).rotated(Vector3.UP, turn * k)
+		var s := Vector3(-f.z, 0, f.x)
+		var l := p - s * w * 0.5
+		var r := p + s * w * 0.5
+		if i > 0:
+			var v1 := v + prev.distance_to(p)
+			_quad(st, prev_l, prev_r, r, l, PATCH_Y + 0.002, Vector2(0, v), Vector2(1, v), Vector2(1, v1), Vector2(0, v1), code)
+			v = v1
+		prev = p
+		prev_l = l
+		prev_r = r
 
 func _quad(st: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, y: float,
 		u0: Vector2, u1: Vector2, u2: Vector2, u3: Vector2, code: float, flip := false, extra := 0.0) -> void:

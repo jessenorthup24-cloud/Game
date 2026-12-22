@@ -21,9 +21,12 @@ var _photo_mode := false
 var walker: PlayerWalker = null      # the player on foot (null while driving)
 var errands: Node
 var mansion: Node
+var props: PropPhysics
+var story: StoryManager
 
 func _ready() -> void:
 	add_to_group("main")
+	GP.set_waypoint(null)          # static, so it would outlive a "start over"
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_spawn_town()
 	player = PlayerVehicle.new()
@@ -57,10 +60,15 @@ func _ready() -> void:
 	pickups.name = "Pickups"
 	add_child(pickups)
 	pickups.setup(player, cam)
-	var smash := Breakables.new()
-	smash.name = "Breakables"
-	add_child(smash)
-	smash.setup(player, town.decor if town and "decor" in town else null)
+	var td: Variant = town.decor if town and "decor" in town else null
+	props = PropPhysics.new()
+	props.name = "PropPhysics"
+	add_child(props)
+	props.setup(self, td)
+	var critters := Critters.new()
+	critters.name = "Critters"
+	add_child(critters)
+	critters.setup(self, td.critters if td else [])
 	plush = PlushHunt.new()
 	plush.name = "PlushHunt"
 	add_child(plush)
@@ -74,6 +82,10 @@ func _ready() -> void:
 	errands.setup(self)
 	GP.actor = player
 	GP.on_foot = false
+	story = StoryManager.new()
+	story.name = "Story"
+	add_child(story)
+	story.setup(self)
 
 	if ResourceLoader.exists(HUD_SCENE):
 		hud = load(HUD_SCENE).instantiate()

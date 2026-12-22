@@ -6,7 +6,7 @@ func refresh() -> void:
 	if Game.tutorial_step == 6:   # HUD T_RESTORE: first project
 		list.add_child(_tutorial_card())
 	list.add_child(_summary())
-	list.add_child(section("Your Mansion"))
+	list.add_child(section("Nan's House"))
 	list.add_child(_mansion_card())
 	for d in Game.table("districts"):
 		list.add_child(_district(d))
@@ -177,7 +177,7 @@ func _mansion_card() -> Control:
 	var built := Game.mansion_stage
 	var total := Game.mansion_total()
 	var n := Game.mansion_next()
-	var title := UIKit.label("Grandpa's old estate on Harbor Road" if built == 0 else ("Finished! Welcome home." if n.is_empty() else "%d of %d stages built" % [built, total]), "Subheading", HORIZONTAL_ALIGNMENT_LEFT, true)
+	var title := UIKit.label("The old house on Harbor Road" if built == 0 else ("Finished! Welcome home." if n.is_empty() else "%d of %d stages built" % [built, total]), "Subheading", HORIZONTAL_ALIGNMENT_LEFT, true)
 	tv.add_child(title)
 	var pb := ProgressBar.new()
 	pb.max_value = total

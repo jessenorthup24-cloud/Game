@@ -73,9 +73,6 @@ static func catalog() -> Dictionary:
 	_load()
 	return _catalog
 
-static func catalog_ready() -> bool:
-	return not catalog().is_empty()
-
 ## vehicles.json row (game vehicle), may be empty.
 static func row(vehicle_id: String) -> Dictionary:
 	return Game.find_row("vehicles", vehicle_id)
@@ -172,9 +169,6 @@ static func horn(vehicle_id: String) -> String:
 		"race_car", "sports_car", "supercar": return "car_horn_high"
 		"scooter", "motorbike", "dirt_bike": return "motorbike_horn"
 	return "car_horn_short_01"
-
-static func display_name(vehicle_id: String) -> String:
-	return str(row(vehicle_id).get("name", vehicle_id))
 
 ## Ids usable as ambient traffic (non-garage catalog cars).
 static func traffic_models() -> Array:

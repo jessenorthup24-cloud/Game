@@ -34,7 +34,7 @@ var kmh := 0.0
 
 func _ready() -> void:
 	collision_layer = GP.LAYER_PLAYER
-	collision_mask = GP.LAYER_WORLD | GP.LAYER_TRAFFIC | GP.LAYER_PLAYER | GP.LAYER_PROPS   # incl. your own parked car
+	collision_mask = GP.LAYER_WORLD | GP.LAYER_TRAFFIC | GP.LAYER_PLAYER | GP.LAYER_PROPS | GP.LAYER_PEOPLE   # incl. your own parked car
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.32

@@ -160,5 +160,5 @@ func _reset() -> Control:
 	return v
 
 func _credits() -> Control:
-	var l := UIKit.label("Sunnyside v%s\nFonts: Fredoka & Nunito (SIL OFL). Icons: Game UI System Icons. Townsfolk: Quaternius (CC0). Vehicle sounds: Vehicle SFX pack. Music made with love for Sunnyside." % ProjectSettings.get_setting("application/config/version", "1.0"), "Caption", HORIZONTAL_ALIGNMENT_CENTER, true)
+	var l := UIKit.label("Sunnyside v%s\nFonts: Fredoka & Nunito (SIL OFL). Icons: Game UI System Icons. Townsfolk: Quaternius (CC0). Vehicle sounds: Vehicle SFX pack. Lo-fi music: TAD and omfgdude (CC0, OpenGameArt). Handwriting: Patrick Hand (SIL OFL)." % ProjectSettings.get_setting("application/config/version", "1.0"), "Caption", HORIZONTAL_ALIGNMENT_CENTER, true)
 	return l

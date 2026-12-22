@@ -229,6 +229,45 @@ static func _tint_skin(model: Node, tone: int) -> void:
 			elif mat and mat.resource_name == "Face":
 				(mi as MeshInstance3D).set_surface_override_material(i, _eye_mat)
 
+## A person standing or strolling about town: solid to you on foot, and never inside a vehicle (they get
+## nudged clear). Leave this off for riders, the player's own character and anyone climbing into a car.
+var _solid: AnimatableBody3D
+func be_solid(on := true) -> void:
+	if not on:
+		if _solid and is_instance_valid(_solid):
+			_solid.queue_free()
+		_solid = null
+		remove_from_group("townsfolk")
+		return
+	if _solid:
+		return
+	add_to_group("townsfolk")
+	_solid = AnimatableBody3D.new()
+	_solid.sync_to_physics = false
+	_solid.top_level = true              # keeps its size while the person pops in and out
+	_solid.collision_layer = GP.LAYER_PEOPLE
+	_solid.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.3
+	cap.height = 1.7
+	cs.shape = cap
+	cs.position.y = 0.85
+	_solid.add_child(cs)
+	add_child(_solid)
+	_solid.global_transform = Transform3D(Basis(), global_position)
+
+func _stay_clear() -> void:
+	var p := PropPhysics.push_out(global_position, 0.35, true)
+	if p != global_position:
+		global_position = p
+	_solid.global_transform = Transform3D(Basis(), p)
+	_solid.collision_layer = GP.LAYER_PEOPLE if scale.x > 0.6 else 0
+
+func _physics_process(_delta: float) -> void:
+	if _solid:
+		_stay_clear()
+
 func _ready() -> void:
 	_last = global_position
 	if anim == null:

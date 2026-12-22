@@ -190,8 +190,9 @@ func _spawn_zombie() -> void:
 	var at: Vector3 = spawn_points[randi() % spawn_points.size()]
 	at += Vector3(randf_range(-1.5, 1.5), 0, randf_range(-1.5, 1.5))
 	var body := CharacterBody3D.new()
-	body.collision_layer = 0
-	body.collision_mask = GP.LAYER_WORLD | GP.LAYER_PROPS
+	body.collision_layer = GP.LAYER_PEOPLE
+	body.collision_mask = GP.LAYER_WORLD | GP.LAYER_PROPS | GP.LAYER_PLAYER | GP.LAYER_PEOPLE | GP.LAYER_TRAFFIC
+	body.add_to_group("zombie")
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.32
@@ -408,7 +409,7 @@ func _tag_out(z: Dictionary, push := Vector3.ZERO) -> void:
 	cit.play_once("Death", 1.6)
 	var rb := RigidBody3D.new()
 	rb.collision_layer = 0
-	rb.collision_mask = GP.LAYER_WORLD
+	rb.collision_mask = GP.LAYER_WORLD | GP.LAYER_PROPS | GP.LAYER_PLAYER
 	rb.mass = 40.0
 	rb.physics_material_override = PhysicsMaterial.new()
 	rb.physics_material_override.bounce = 0.25

@@ -14,6 +14,8 @@ var _play: Button
 var _update_btn: Button
 var _update_url := ""
 var _settings_layer: Control
+var _settings_sheet: Control
+var _settings_closing := false
 var _http: HTTPRequest
 var _leaving := false
 
@@ -29,7 +31,7 @@ func _ready() -> void:
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(ui)
 	_build_ui()
-	Audio.music("sunny_morning")
+	Audio.music("lofi_a_cup_of_tea")
 	Audio.ambience("")
 	_check_update()
 
@@ -120,7 +122,7 @@ func _build_ui() -> void:
 	var ih := UIKit.hbox(12)
 	ih.add_child(UIKit.icon_rect("coin", 44, "glyph"))
 	ih.add_child(UIKit.label(UIKit.fmt(Game.coins), "HudSmall"))
-	var sep := UIKit.label("  -  ", "HudSmall")
+	var sep := UIKit.label("  ·  ", "HudSmall")
 	ih.add_child(sep)
 	ih.add_child(UIKit.label("Town Lv %d" % Game.level, "HudSmall"))
 	info.add_child(ih)
@@ -141,7 +143,8 @@ func _build_ui() -> void:
 	sb.add_theme_constant_override("icon_max_width", 48)
 	sb.pressed.connect(_open_settings)
 	col.add_child(sb)
-	var ver := UIKit.label("v%s" % ProjectSettings.get_setting("application/config/version", "1.0.0"), "Caption", HORIZONTAL_ALIGNMENT_CENTER)
+	var ver := UIKit.label("v%s" % ProjectSettings.get_setting("application/config/version", "1.0.0"), "HudSmall", HORIZONTAL_ALIGNMENT_CENTER)
+	ver.modulate.a = 0.85
 	col.add_child(ver)
 	for i in col.get_child_count():
 		var c: Control = col.get_child(i)
@@ -193,6 +196,31 @@ func _on_play() -> void:
 	await get_tree().process_frame
 	get_tree().change_scene_to_file(GAME_SCENE)
 
+## Android Back: close Settings, or leave the game from the title itself.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST or _leaving:
+		return
+	for n in get_tree().get_nodes_in_group(UIKit.OVERLAY_GROUP):
+		if not n.is_queued_for_deletion():
+			return                      # the storybook is open on top and closes itself
+	if _settings_layer:
+		_close_settings()
+	else:
+		get_tree().quit()
+
+func _close_settings() -> void:
+	if _settings_layer == null or _settings_closing:
+		return
+	_settings_closing = true
+	Game.save_game()
+	UIKit.play("back")
+	var t := create_tween()
+	t.tween_property(_settings_sheet, "position:y", ui.get_viewport_rect().size.y, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_callback(func() -> void:
+		_settings_layer.queue_free()
+		_settings_layer = null
+		_settings_closing = false)
+
 func _open_settings() -> void:
 	if _settings_layer:
 		return
@@ -223,7 +251,7 @@ func _open_settings() -> void:
 	close.add_theme_color_override("icon_normal_color", UIKit.INK)
 	close.add_theme_color_override("icon_pressed_color", UIKit.INK)
 	close.add_theme_constant_override("icon_max_width", 40)
-	close.click_sound = "back"
+	close.click_sound = ""
 	h.add_child(close)
 	hm.add_child(h)
 	v.add_child(hm)
@@ -236,13 +264,8 @@ func _open_settings() -> void:
 	var y0 := sheet.position.y
 	sheet.position.y = vs.y
 	create_tween().tween_property(sheet, "position:y", y0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	close.pressed.connect(func() -> void:
-		Game.save_game()
-		var t := create_tween()
-		t.tween_property(sheet, "position:y", vs.y, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		t.tween_callback(func() -> void:
-			_settings_layer.queue_free()
-			_settings_layer = null))
+	_settings_sheet = sheet
+	close.pressed.connect(_close_settings)
 
 # ------------------------------------------------------------------ update checker
 func _check_update() -> void:

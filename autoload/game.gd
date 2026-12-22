@@ -13,7 +13,7 @@ extends Node
 ##   wishes.json        [{type, text, goal:[min,max], reward, icon, ...}] (wish templates; see autoload/wishes.gd)
 ##
 ## Added by Agent C (stable, call freely):
-##   Game.add_stat(key, amount)          # stats counters (B: call for anything you want counted); emits Events.stat_changed
+##   Game.add_stat(key, amount)          # stats counters (B: call for anything you want counted); read by wishes and the album
 ##   Game.set_setting(key, value)        # persists + emits Events.settings_changed
 ##   Game.try_restore(id) -> bool        # spend coins + complete_restoration (UI uses this)
 ##   Game.buy_vehicle(id) -> bool        # spend coins + unlock_vehicle
@@ -43,6 +43,10 @@ var settings: Dictionary = {"music": 0.7, "sfx": 0.9, "haptics": true, "quality"
 var first_run: bool = true
 var seen_howto: bool = false
 var mansion_stage: int = 0            # paid mansion stages built (0..14); the dirt lot is always there          # "How Sunnyside works" storybook shown (ui/components/how_to_play.gd)
+
+var story_step: int = 0               # index into data/story.json steps (StoryManager)
+var story_seen: bool = false          # the current step's opening scene has played
+var story_count: int = 0              # progress on the current step's job / errand goal
 
 var data: Dictionary = {}             # loaded json tables keyed by file stem
 var tutorial_step: int = 0            # first-run hint progress (HUD)
@@ -193,7 +197,6 @@ func level_unlocks(lv: int) -> Dictionary:
 
 func add_stat(key: String, amount: float = 1.0) -> void:
 	stats[key] = float(stats.get(key, 0.0)) + amount
-	Events.stat_changed.emit(key, stats[key])
 	mark_dirty()
 
 func set_setting(key: String, value: Variant) -> void:
@@ -365,6 +368,7 @@ func save_game() -> void:
 		"photos": photos, "wishes": wishes, "stats": stats, "settings": settings,
 		"first_run": first_run, "tutorial_step": tutorial_step, "seen_howto": seen_howto,
 		"mansion_stage": mansion_stage, "plushies": plushies,
+		"story_step": story_step, "story_seen": story_seen, "story_count": story_count,
 	}
 	var f := FileAccess.open(SAVE_PATH + ".tmp", FileAccess.WRITE)
 	if f == null:
@@ -390,6 +394,9 @@ func load_game() -> void:
 	tutorial_step = int(d.get("tutorial_step", 99 if not first_run else 0))
 	seen_howto = bool(d.get("seen_howto", false))
 	mansion_stage = clampi(int(d.get("mansion_stage", 0)), 0, table("mansion").size())
+	story_step = maxi(int(d.get("story_step", 0)), 0)
+	story_seen = bool(d.get("story_seen", false))
+	story_count = int(d.get("story_count", 0))
 	plushies = d.get("plushies", [])
 	if int(d.get("v", 1)) < 2:
 		xp = int(round(xp * 2.2))           # same place on the longer v1.1 level curve
@@ -403,6 +410,7 @@ func reset_save() -> void:
 	stats = {"jobs": 0, "distance_m": 0.0, "play_seconds": 0.0, "honks": 0}
 	settings = keep_settings
 	first_run = true; tutorial_step = 0; seen_howto = false; mansion_stage = 0; plushies = []
+	story_step = 0; story_seen = false; story_count = 0
 	_ensure_starter()
 	if wishes_mgr and wishes_mgr.has_method("reset"):
 		wishes_mgr.reset()
@@ -423,6 +431,22 @@ func mansion_next() -> Dictionary:
 
 func mansion_total() -> int:
 	return table("mansion").size()
+
+## The next mansion stage as a present from the neighbors (story mode): no cost, no level needed.
+func gift_mansion_stage() -> void:
+	var n := mansion_next()
+	if n.is_empty():
+		return
+	mansion_stage += 1
+	add_stat("mansion_stages")
+	Events.mansion_stage_built.emit(mansion_stage)
+	add_xp(int(n.get("xp", 0)))
+	mark_dirty()
+
+## Top Town Spirit up to at least the start of level `lv` (a finished story chapter opens the next district).
+func reach_level(lv: int) -> void:
+	if level < lv:
+		add_xp(maxi(0, xp_for_level(lv) - xp))
 
 ## Buy the next mansion stage. Returns "" on success, else why not ("level", "coins", "done").
 func build_mansion_stage() -> String:

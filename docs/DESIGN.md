@@ -1,157 +1,86 @@
-# SUNNYSIDE — Director's Design Spec (source of truth)
+# SUNNYSIDE: design notes (source of truth)
 
-A cozy, low-pressure town-revival driving game for Android, played in portrait with one thumb.
-You drive around a sleepy little town doing odd jobs in many kinds of vehicles. Your earnings restore
-the town piece by piece, open new districts, fill your garage and fill your sticker album.
-It must feel like a polished, premium mobile title: warm light, smooth camera, juicy feedback, zero stress.
+A cozy, low-pressure town-revival driving game for Android, played in portrait with one thumb. You work through
+your grandad's unfinished book of odd jobs, and a sleepy town wakes up around you.
 
 Engine: Godot 4.5.1 (Mobile renderer, Jolt physics). Portrait 720x1560 base, canvas_items stretch, aspect expand.
 Target device: Galaxy S24 Ultra (60 fps). Package `com.jessenorthup.sunnyside`.
 
 ## Pillars
-1. **Cozy & low pressure.** No fail states, no fuel, no damage, no mandatory timers, no streaks or daily penalties.
-   Bumping things gives a soft thud and a nudge. Optional "gold star" bonuses only.
-2. **Always progressing.** Every 1-3 minute job pays coins + Town Spirit (XP). Something new is always in reach:
-   a restoration, a vehicle, a district, a sticker set.
-3. **The town visibly heals.** Restorations swap a boarded-up/overgrown lot for a lively building/park,
-   with a little cinematic. More restorations = more traffic, lights, flowers, life.
-4. **Collect them all.** ~35 garage vehicles from the packs, 40 stickers, 10 scenic postcards.
-5. **Premium feel.** Golden-hour lighting, gentle day/night cycle, soft shadows, particles, screen-space juice,
-   satisfying sounds, buttery UI animations.
+1. **Cozy.** No fail states, fuel, damage, streaks or daily chores. Clocks only ever add a bonus.
+2. **A story worth following.** One warm, funny storyline ties every kind of mission together. You can wander off at any time.
+3. **The town visibly heals.** Restorations, the house on Harbor Road and the plaza lanterns all change the world for good.
+4. **Everything is physical.** Nothing is walk-through or drive-through. Plants bend, loose things fly, people hop clear.
+5. **Always something in reach.** A project, a vehicle, a stamp, a Squishy, a wish.
 
-## Controls (Agent B)
-- Touch and hold anywhere in the play area: car drives forward (auto-gas). Horizontal drag from the touch
-  start point steers (dead zone ~12 px, full lock at ~110 px * sensitivity). Lift finger: car gently brakes to a stop.
-- HUD buttons (Agent C) press the input actions `reverse` (hold), `horn`, `interact`, `pause`.
-- Keyboard fallback for desktop testing (WASD/arrows, R, H, E, Esc) via actions in `autoload/input_setup.gd`.
-- Touch steering must use `_unhandled_input` so UI buttons (mouse_filter STOP) never steer.
+## Story mode
+Script: `data/_build/make_story.py` writes `data/story.json`. **Edit the Python file, then run it.** It checks that all 28
+errands, 10 job types and 30 restorations are used. Engine: `gameplay/story/story_manager.gd`.
 
-## Camera (Agent B)
-Angled top-down diorama view: pitch ~55°, distance ~26 m (pinch zoom 16-40 m), FOV ~38.
-Yaw lazily follows the car heading (heavy damping, only while moving) so "up the screen" is roughly forward.
-Look-ahead in velocity direction. Smooth everything. `Events.camera_focus(target, seconds)` = short cinematic
-look at a target (restorations, district unlocks, viewpoints) then return.
+Premise: Walter, the town's odd-jobs man, left a notebook of promises he'd "get to on Tuesday". You keep them. His friends
+turn out to be minding five mended lanterns, and the zombies turn out to be the Ironworks night shift, still rehearsing a musical
+for a Lantern Night that was cancelled six years ago without anyone telling them. It ends with Lantern Night.
 
-## World & districts (Agent A)
-Compact town, ~500 x 500 m, built from the low-poly kit (Zone_ files) + procedural roads.
-Districts (ids are contracts):
+| Ch. | Title | District | Lantern | Ends by opening |
+|-----|-------|----------|---------|-----------------|
+| 1 | The Odd Jobs Book | Maple Square | amber | Harbor (level 3) |
+| 2 | Salt and Suitcases | Seaside Harbor | blue | Farms (6) |
+| 3 | Allowed to Ask | Clover Farms | green | Ironworks (9) |
+| 4 | The Night Shift | Ironworks Quarry | red | Airfield (12) |
+| 5 | Lantern Night | Skyfield Airfield | violet | the finale |
 
-| id | name | unlock level | flavor |
-|----|------|------|--------|
-| `square` | Maple Square | 1 | town center, shops, home garage, post office, park |
-| `harbor` | Seaside Harbor | 3 | beach, palms, pier, lighthouse, boats, sea |
-| `farms` | Clover Farms | 6 | fields, barns, windmill, orchards, country roads |
-| `works` | Ironworks Quarry | 9 | warehouses, construction, cranes, depot |
-| `airfield` | Skyfield Airfield | 12 | runway, hangars, aircraft on display, race loop |
+- A step is `before` scene -> a real job / errand / project / place -> `after` scene -> thank-you (coins, XP, vehicle, lantern).
+- Steps never lock anything. The next errand giver and the next job type are always kept available (`story_errand`, `story_type`).
+- The neighbors build the first 9 stages of Nan's house for free as chapters end. The last 5 are bought.
+- Projects off the main path still get a line from somebody (`thanks`).
+- Scenes: `ui/components/story_scene.gd` (portraits, notebook pages, chapter cards, lanterns). Finale: `story_finale.gd`.
+- Save: `Game.story_step`, `story_seen`, `story_count`. Tests set `Game.persist = false`, which turns the story off unless `STORY=1`.
 
-Locked districts have a friendly roadblock (barriers/cones + sign) and are greyed on the minimap.
+Tone: short lines, dry jokes, sincere underneath. Nobody is mean. Walter is remembered with fondness, never with gloom.
 
-### Restoration projects (ids are contracts; 6 per district)
-square_fountain, square_bakery, square_park, square_cafe, square_clocktower, square_market,
-harbor_pier, harbor_lighthouse, harbor_beachhuts, harbor_icecream, harbor_boats, harbor_promenade,
-farms_barn, farms_orchard, farms_windmill, farms_stand, farms_pond, farms_greenhouse,
-works_warehouse, works_sawmill, works_garage, works_bridge, works_depot, works_solar,
-air_hangar, air_tower, air_lights, air_museum, air_diner, air_raceloop
+## Controls
+Hold to drive, slide to steer, let go to stop. Back and Honk bottom right. **Get out** when stopped: drag to walk, drag far to run.
+Tap the minimap for the big map; tap a pin to set a waypoint. Arrow priority: job or errand, then your waypoint, then the story.
+Android Back closes only the top layer (`UIKit.OVERLAY_GROUP`), and leaves the game from the title.
 
-Each site has a "before" state (empty lot, overgrown, boarded up, construction fence, cones) and an "after"
-state built from the kit. Agent A may adapt the theme of a site to what the kit offers but keeps the id and
-writes the final title in `world/restoration_sites.json`; Agent C names/prices projects to match.
+## Physics
+`gameplay/common/prop_physics.gd` (`PropPhysics`), fed by `TownDecor.props / bushes / critters`.
 
-## Jobs (Agent B) — the core loop
-JobManager keeps 3-5 offers on the map in unlocked districts as floating icon pins. Driving into a pin shows an
-offer card (Agent C) with Accept. Jobs available depend on the current vehicle's `roles` (vehicles.json).
+| Layer | Bit | What |
+|-------|-----|------|
+| WORLD | 1 | buildings, trees, lamp posts, boulders, containers |
+| PLAYER | 2 | your vehicle, and you |
+| TRAFFIC | 4 | ambient cars |
+| PROPS | 8 | loose things while standing: solid to people, vehicles send them flying |
+| DEBRIS | 16 | loose things once hit: rigid bodies |
+| PEOPLE | 32 | townsfolk and zombies |
 
-| type | roles | loop |
-|------|-------|------|
-| parcel | car, van, truck, bike | pick up at post office/shop -> drop at 1-3 houses |
-| taxi | taxi, car | pick up resident -> drop at destination; tip for a smooth ride (few bumps) |
-| tow | tow | drive to broken-down car (hazards blinking), it hitches behind, bring to garage |
-| icecream | icecream, van | drive slowly through crowds of kids at parks/beach, jingle plays |
-| fire | fire | sirens to a smoking building, park in the ring, hold still 3 s to spray, smoke clears |
-| patrol | police, ambulance | visit 3 check-in points (help a lost tourist, check on a neighbor) |
-| bus | bus | 4-5 stop route, open doors at each stop |
-| farm | farm, truck | collect hay/crates at farm -> market |
-| haul | construction, truck | carry materials to a construction spot |
-| cruise | race | relaxed checkpoint run; bronze/silver/gold by time, nobody fails |
+- Kit items placed with `TownDecor.place()` / `batch()` are sorted automatically: plant, animal, loose prop, or too big (solid).
+  `KINDS` sets the sound and weight of an item; anything unlisted is weighed by its size.
+- Bodies use the part of a mesh below 1.5 m, so you can walk under a parasol but not through its pole.
+- Knocked props come back once you're well away. At most 44 are loose at a time.
+- `world/shaders/plant.gdshader` bends every plant round the nearest 8 movers.
 
-Rewards scale with distance + district. A job takes 1-3 minutes. Completion: coin shower, XP bar fill, sound.
+## World
+Compact town, ~500 x 500 m, five districts (`world/town_layout.gd`). **All streets and lanes are one road**: same width, asphalt and
+white paint, carried round bends by `RoadBuilder._bend`. Only the race loop is wider, with kerbs. After moving roads, lots or sites run
+`res://world/tests/BakeMinimap.tscn` to redraw the map. Day/night ~16 min, with bright, readable nights.
 
-## Collectibles (A places spots, B makes pickups, C album/data)
-- **Stickers:** 8 per district (40). Spot ids `st_<district>_<1..8>`. Floating, gently bobbing sticker
-  using an icon from the UI pack. Some hidden in alleys, behind buildings, on the beach. Completing a district's
-  set of 8 grants a coin bonus and a special vehicle.
-- **Scenic viewpoints:** 2 per district (10). Ids `vp_<district>_<1..2>`. Drive into the ring -> short cinematic
-  orbit -> a real screenshot is saved to `user://photos/` and added to the album as a postcard.
-
-## Progression & economy (Agent C)
-- Coins: from jobs, wishes, sticker sets. Spent on restorations and vehicles.
-- Town Spirit (XP) -> Town Level (1-30). Levels unlock districts and vehicle tiers.
-- **Town Wishes**: always 3 gentle goals (e.g. "Deliver 3 parcels in Seaside Harbor", "Honk at 5 friends",
-  "Drive the tractor"). Complete -> coins + new wish. No timers.
-- Pacing target: Harbor unlocks in ~10-15 min, Farms ~45 min, Works ~1.5 h, Airfield ~2.5-3 h,
-  all restorations + vehicles in ~8-12 h. Starting coins 150.
-
-## Vehicles (A converts, C curates/prices, B drives)
-~35 garage vehicles curated from the packs across: everyday cars, van, taxi, tow truck, pickup, bus, garbage truck,
-police, ambulance, fire truck, tractor/farm, construction, scooters/motorbikes/bicycles, race cars.
-Aircraft and military pack models are used as scenery (airfield displays, museum), not drivable.
-Many remaining car models become ambient traffic and parked cars.
+## Missions
+Jobs (driving): parcel, taxi, tow, icecream, fire, patrol, bus, farm, haul, cruise. `gameplay/jobs/job_manager.gd`.
+Errands (on foot): stock, load, van, roundup, deliver, chop, defend. `gameplay/onfoot/errands.gd`, `data/errands.json`.
+Collectibles: 40 stamps, 10 postcards, 50 Squishies. Garage: 42 vehicles, 5 of them stamp prizes, 9 given by the story.
 
 ## Presentation
-- Palette: warm cream `#FFF4E0`, peach `#FFB86B`, coral `#FF7A6B`, teal `#3AA6A0`, deep ink `#2D3142`, sky `#9FD3EA`.
-- Fonts: Fredoka (headings) + Nunito (body), OFL, via npm `@fontsource/*` (woff2/ttf) — Agent C.
-- Icons: UI pack "color" style for buttons/tiles, "solid" tinted for small HUD glyphs.
-- Day/night cycle ~16 real minutes per day, mostly day/golden hour (night is short and cozy with streetlights).
-- Juice: coin fly-to-counter, bouncy panels, haptics (Input.vibrate_handheld short), confetti on milestones.
+Cream `#FFF4E0`, peach `#FFB86B`, coral `#FF7A6B`, teal `#3AA6A0`, ink `#2D3142`. Fredoka, Nunito, and Patrick Hand for Walter.
+Music: CC0 lo-fi (`assets/audio/music/CREDITS.txt`), one playlist per district plus one for night (`HUD.PLAYLISTS`).
 
-## Architecture & ownership (STRICT — do not edit another agent's folders)
-| Owner | Folders |
-|-------|---------|
-| Director | `project.godot`, `export_presets.cfg`, `docs/`, `tools/godot.sh`, `tools/qa/`, `tools/export_apk.sh`, git |
-| Agent A — World & Assets | `assets/vehicles/`, `assets/props/`, `world/`, `tools/blender/` |
-| Agent B — Driving & Gameplay | `game/` (Main.tscn), `gameplay/` |
-| Agent C — UI, Meta, Audio | `ui/`, `data/`, `audio/`, `assets/ui/`, `assets/audio/`, `assets/fonts/`, `autoload/` |
+## Building and testing
+Every push to `main` runs the tests, then publishes a signed APK as a GitHub Release. The title screen offers it as an update.
 
-Autoloads (exist now): `InputSetup`, `Events` (signal bus — the main contract), `Game` (state/economy/save),
-`Audio` (stub API, Agent C implements). Only add signals to `events.gd` by appending with an owner comment.
-Never `git commit` — the director commits.
-
-### World API — `res://world/Town.tscn`, root script `world/town.gd` (`class_name TownWorld`, in group "town")
-```
-func get_spawn_transform() -> Transform3D                       # home garage, facing out
-func get_district_at(pos: Vector3) -> String
-func set_district_unlocked(id: String, unlocked: bool, animate := false) -> void
-func get_spots(kind: String, district := "") -> Array           # [{id, pos:Vector3, yaw:float, district}]
-    # kinds: house, shop, post_office, home_garage, repair_garage, fire_station, hospital, police_station,
-    #        bus_stop, farm, market, construction, park, beach, crowd, parking, breakdown, smoke, sticker, viewpoint
-func get_route(from: Vector3, to: Vector3) -> PackedVector3Array # road-following polyline
-func nearest_road_point(pos: Vector3) -> Vector3
-func random_road_point(district := "") -> Vector3
-func get_road_graph() -> Dictionary                              # {points: PackedVector3Array, edges: Array[Vector2i]} lane centerline graph (two-way)
-func get_restoration_sites() -> Array                            # [{id, district, pos, title}]
-func set_restored(id: String, restored: bool, animate := false) -> void
-func get_minimap() -> Dictionary                                 # {texture: Texture2D, rect: Rect2 (world XZ)}
-func set_time_of_day(t: float) -> void / func get_time_of_day() -> float   # 0..1, 0.5 = noon
-```
-Town applies `Game` state on `_ready` (unlocked districts, restorations) and listens to
-`Events.district_unlocked` / `Events.restoration_completed` to animate changes itself.
-
-### Gameplay (Agent B) — `res://game/Main.tscn`
-Instances Town, the player vehicle (from `Game.current_vehicle` + `data/vehicles.json` + `assets/vehicles/catalog.json`),
-camera rig, JobManager, traffic, collectible pickups, HUD (`res://ui/hud/HUD.tscn`) and town menu
-(`res://ui/menu/TownMenu.tscn`) — guard instancing with `ResourceLoader.exists` until C ships them.
-Emits HUD feeds on `Events`. Handles `request_*` signals.
-
-### UI/Meta (Agent C)
-Boot -> Title (3D town backdrop, slow orbit) -> `res://game/Main.tscn`. HUD, offer card, contextual interact
-button, Town Menu (tabs: Town Projects, Garage, Album, Wishes, Settings), celebration banners, toasts.
-Data JSON tables in `data/` (see header of `autoload/game.gd`).
-
-## Tooling
-- ALWAYS run Godot via `tools/godot.sh` (global lock; agents share one project). Keep runs short.
-  Import: `tools/godot.sh --headless --import`. Script check: `tools/godot.sh --headless --check-only -s <script>` or run a scene with `--quit-after N`.
-- Visual QA: `tools/qa/shot.sh res://scene.tscn /tmp/qa/<name> 90 360x780` then Read the last PNG.
-  For scripted tests make a small test scene under your own folder (e.g. `gameplay/tests/`).
-- Blender: `python3 -I script.py args` with `import bpy` (bpy 5.3 installed). Raw assets (read-only) at
-  `/home/claude/assets_raw/{env,veh,ui,sfx}`. Inventory JSON at `/home/claude/inv/`.
-- Machine has 2 CPU cores and no GPU: be economical. APK budget: < 300 MB.
+    godot --headless --path . --fixed-fps 60 res://gameplay/tests/JobTest.tscn       # every job type, on autopilot
+    godot --headless --path . --fixed-fps 30 res://gameplay/tests/OnFootTest.tscn    # errands, defence, the house
+    STORY=1 godot --headless --path . --fixed-fps 60 res://gameplay/tests/StoryTest.tscn   # the whole story
+    godot --headless --path . --fixed-fps 60 res://gameplay/tests/ClipTest.tscn      # nothing is walk-through
+    godot --headless --path . --fixed-fps 30 res://tools/qa/OverflowAudit.tscn       # text that doesn't fit
+    OUT=/tmp/tour tools/qa/tour.sh                                                   # a picture of every screen

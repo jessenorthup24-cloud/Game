@@ -80,6 +80,7 @@ static func open(id: String, parent: Node) -> SquishViewer:
 
 func _ready() -> void:
 	layer = 60
+	add_to_group(UIKit.OVERLAY_GROUP)
 	process_mode = Node.PROCESS_MODE_ALWAYS      # the menu pauses the game underneath
 	var root := Control.new()
 	root.theme = UIKit.THEME
@@ -284,6 +285,10 @@ func _process(delta: float) -> void:
 	if ks.is_empty():
 		_spin += delta * 0.5
 	_toy.rotation.y = sin(_spin) * 0.6
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and UIKit.is_top_overlay(self):
+		_close()
 
 func _close() -> void:
 	queue_free()

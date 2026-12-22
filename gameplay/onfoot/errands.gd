@@ -48,6 +48,7 @@ var _talk_target: Variant = null
 var _refill_t := 2.0
 var _t := 0.0
 var _arrow: Node3D
+var story_errand := ""           # story mode: this giver must be out there (StoryManager)
 var _held: Array = []            # what's in our arms (bottom first); items or one animal
 static var _hinted := {}
 
@@ -61,6 +62,7 @@ func setup(m: Node) -> void:
 
 # ------------------------------------------------------------------ givers
 func _refill() -> void:
+	_place_story_giver()
 	if givers.size() >= MAX_GIVERS or main.town == null or not main.town.has_method("get_spots"):
 		return
 	var pool := []
@@ -85,6 +87,37 @@ func _refill() -> void:
 			continue
 		_spawn_giver(t, sp)
 
+## The story's next errand is always waiting, somewhere a short drive from where you are now.
+func _place_story_giver() -> void:
+	if story_errand == "" or givers.has(story_errand) or main.town == null:
+		return
+	if not active.is_empty() and active.tpl.id == story_errand:
+		return
+	var tpl := {}
+	for t in Game.table("errands"):
+		if t.id == story_errand:
+			tpl = t
+	if tpl.is_empty():
+		return
+	cooldown.erase(story_errand)
+	var spots: Array = main.town.get_spots(tpl.spot, tpl.district)
+	if spots.is_empty():
+		spots = main.town.get_spots(tpl.spot)
+	if spots.is_empty():
+		return
+	var me := GP.actor_pos(main.player)
+	var best: Dictionary = {}
+	var bd := INF
+	for s in spots:
+		var d := absf(GP.flat_dist(s.pos, me) - 60.0) + (200.0 if _spot_taken(s.pos) else 0.0) + (90.0 if GP.district_at(s.pos) != str(tpl.district) else 0.0)
+		if d < bd:
+			bd = d
+			best = s
+	_spawn_giver(tpl, best)
+	var b: Label3D = givers[story_errand].bubble
+	b.modulate = UIKit.CORAL
+	b.outline_modulate = Color.WHITE
+
 func _spot_taken(p: Vector3) -> bool:
 	for g in givers.values():
 		if (g.pos as Vector3).distance_to(p) < 14.0:
@@ -92,10 +125,11 @@ func _spot_taken(p: Vector3) -> bool:
 	return not active.is_empty() and (active.giver_pos as Vector3).distance_to(p) < 20.0
 
 func _spawn_giver(t: Dictionary, sp: Dictionary) -> void:
-	var npc := Citizen.make(-1, 1.0, "", str(t.get("stem", "")))
+	var npc := Citizen.make(absi(hash(str(t.giver))), 1.0, "", str(t.get("stem", "")))
 	add_child(npc)
 	var pos: Vector3 = sp.pos
 	npc.global_position = pos
+	npc.be_solid()
 	npc.rotation.y = float(sp.get("yaw", 0.0))
 	var bubble := Label3D.new()
 	bubble.text = "!"
@@ -155,7 +189,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	for id in cooldown.keys():
 		cooldown[id] -= delta
-		if cooldown[id] <= 0.0:
+		if cooldown[id] <= 0.0 or id == story_errand:
 			cooldown.erase(id)
 	_refill_t -= delta
 	if _refill_t <= 0.0:
@@ -189,7 +223,7 @@ func _update_interact() -> void:
 			if d < best:
 				best = d
 				kind = "talk"
-				label = "Talk to %s" % givers[id].tpl.giver.get_slice(" ", 0)
+				label = "Talk to %s" % str(givers[id].tpl.giver).get_slice(" the ", 0)
 				_talk_target = id
 		if kind == "" and main.peds:
 			var bd := CHAT_RANGE
@@ -290,9 +324,10 @@ func _start(id: String) -> void:
 	var g: Dictionary = givers[id]
 	var t: Dictionary = g.tpl
 	_remove_giver(id, false)
-	var npc := Citizen.make(-1, 1.0, "", str(t.get("stem", "")))
+	var npc := Citizen.make(absi(hash(str(t.giver))), 1.0, "", str(t.get("stem", "")))
 	add_child(npc)
 	npc.global_position = g.pos
+	npc.be_solid()
 	var w := _walker()
 	if w:
 		_face(npc, w.global_position)
@@ -392,6 +427,7 @@ func _make_pile(at: Vector3, yaw: float) -> void:
 	pal.rotation.y = yaw
 	active.props.append(pal)
 	active.pile_node = pal
+	_solid_prop(pal, [[Vector3(0, 0.45, 0), Vector3(1.15, 0.9, 0.95)]])
 	var t: Dictionary = active.tpl
 	for i in active.total:
 		var it := ErrandProps.item(str(t.get("item", "box")), str(t.get("fill", "")))
@@ -415,6 +451,19 @@ func _grid_slot(i: int, size: Vector3, half: Vector2, base_y: float, z_from_fron
 		z = -z
 	var jitter := Basis(Vector3.UP, (randf() - 0.5) * 0.12)
 	return Transform3D(jitter, Vector3(x, base_y + layer * (size.y + 0.01), z))
+
+## Errand furniture is as solid as everything else in town. `boxes`: [centre, size] in the prop's space.
+func _solid_prop(n: Node3D, boxes: Array) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = GP.LAYER_WORLD
+	for b in boxes:
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = b[1]
+		cs.shape = bx
+		cs.position = b[0]
+		body.add_child(cs)
+	n.add_child(body)
 
 func _drop_ring(at: Vector3, icon := "") -> Node3D:
 	var r := Markers.ring(1.5, COL_DROP, icon, false)
@@ -492,6 +541,7 @@ func _setup_stock() -> void:
 	pal.rotation.y = yaw
 	active.props.append(pal)
 	active.dest = pal
+	_solid_prop(pal, [[Vector3(0, 0.45, 0), Vector3(1.15, 0.9, 0.95)]])
 	active.drop = door
 	var ring := _drop_ring(door, "")
 	ring.scale = Vector3.ONE * 1.15
@@ -514,6 +564,9 @@ func _setup_roundup() -> void:
 	pen.rotation.y = yaw
 	active.props.append(pen)
 	active.pen = pen
+	_solid_prop(pen, [[Vector3(0, 0.4, -1.6), Vector3(3.2, 0.8, 0.12)], [Vector3(-1.6, 0.4, 0), Vector3(0.12, 0.8, 3.2)],
+		[Vector3(1.6, 0.4, 0), Vector3(0.12, 0.8, 3.2)], [Vector3(-1.12, 0.4, 1.6), Vector3(0.96, 0.8, 0.12)],
+		[Vector3(1.12, 0.4, 1.6), Vector3(0.96, 0.8, 0.12)]])
 	active.drop = c
 	active.animals = []
 	var kind: String = str(active.tpl.get("animal", "chicken"))
@@ -583,6 +636,7 @@ func _setup_deliver() -> bool:
 		add_child(mb)
 		mb.global_position = mb_pos
 		mb.rotation.y = atan2(out.x, out.z)            # door faces the street
+		_solid_prop(mb, [[Vector3(0, 0.7, 0), Vector3(0.34, 1.4, 0.5)]])
 		var ring := Markers.ring(1.4, Markers.COL_CORAL, "", true)
 		add_child(ring)
 		var ring_pos := mb_pos + out * 0.9
@@ -600,7 +654,7 @@ func _setup_deliver() -> bool:
 func _spawn_animal(kind: String, at: Vector3) -> Dictionary:
 	var body := CharacterBody3D.new()
 	body.collision_layer = 0
-	body.collision_mask = GP.LAYER_WORLD
+	body.collision_mask = GP.LAYER_WORLD | GP.LAYER_PROPS | GP.LAYER_TRAFFIC
 	var cs := CollisionShape3D.new()
 	var sh := SphereShape3D.new()
 	sh.radius = 0.22
@@ -610,6 +664,7 @@ func _spawn_animal(kind: String, at: Vector3) -> Dictionary:
 	var vis := ErrandProps.animal(kind)
 	vis.scale = Vector3.ONE * 1.35        # a touch larger than life so they read from the follow camera
 	body.add_child(vis)
+	body.add_to_group("townsfolk")      # parts the grass as it runs
 	add_child(body)
 	body.global_position = at + Vector3.UP * 0.1
 	body.rotation.y = randf() * TAU
@@ -1264,6 +1319,8 @@ func _happy_animals() -> void:
 func _end(done: bool) -> void:
 	var t: Dictionary = active.tpl
 	cooldown[t.id] = COOLDOWN if done else 60.0
+	if done:
+		Events.errand_completed.emit(str(t.id))
 	var w := _walker()
 	if w and not _held.is_empty():
 		for it in _release_all(w):
@@ -1303,6 +1360,7 @@ func _setup_chop() -> void:
 	rack.rotation.y = yaw
 	active.props.append(rack)
 	active.dest = rack
+	_solid_prop(rack, [[Vector3(0, 0.45, 0), Vector3(0.7, 0.9, 1.35)]])
 	active.drop = rack_pos
 	_drop_ring(rack_pos, "")
 	# the grove: spots on open ground around the giver, away from roads, buildings and each other

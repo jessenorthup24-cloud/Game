@@ -32,10 +32,6 @@ func _setup() -> void:
 	_atlas.region = Rect2(0, 0, fw, strip.get_height())
 	texture = _atlas
 
-func restart() -> void:
-	_t = 0.0
-	playing = true
-
 func _process(delta: float) -> void:
 	if not playing or strip == null:
 		return

@@ -10,6 +10,11 @@ const PIN := 64.0
 var main: Node
 var _root: Control
 var _map: Control
+var _frame: Panel                              # rounded window the map is clipped to
+var _title: Label
+var _legend: Label
+var _close: Button
+var _ins := Vector4(20, 20, 20, 20)
 var _tex: Texture2D
 var _rect := Rect2(-250, -250, 500, 500)     # world x/z covered by the picture
 var _zoom := 1.0
@@ -33,6 +38,7 @@ func _ready() -> void:
 	layer = 55
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("map_view")
+	add_to_group(UIKit.OVERLAY_GROUP)
 	get_tree().paused = true          # the world waits while you look at the map
 	tree_exiting.connect(func() -> void: get_tree().paused = false)
 	var town := get_tree().get_first_node_in_group("town")
@@ -49,27 +55,37 @@ func _ready() -> void:
 	dim.color = Color(0.13, 0.12, 0.2, 0.94)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dim)
+	_frame = Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#8fc27a")       # the same meadow green as the picture's border
+	sb.set_corner_radius_all(36)
+	_frame.add_theme_stylebox_override("panel", sb)
+	_frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_frame)
 	_map = Control.new()
 	_map.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_map.draw.connect(_draw)
-	_root.add_child(_map)
-	var vs := _root.get_viewport_rect().size
+	_frame.add_child(_map)
 	var title := UIKit.label("Town Map", "Heading", HORIZONTAL_ALIGNMENT_LEFT)
 	title.add_theme_color_override("font_color", Color("#fffaf0"))
-	title.position = Vector2(32, 40)
-	title.size = Vector2(vs.x - 200, 80)
 	_root.add_child(title)
-	var close := UIKit.button("", "SoftButton", "close", 96)
-	close.position = Vector2(vs.x - 128, 32)
-	close.size = Vector2(96, 96)
+	_title = title
+	var close := UIKit.button("", "SoftButton", "", 96)
+	close.icon = UIKit.icon("close", "solid")
+	close.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	close.add_theme_color_override("icon_normal_color", UIKit.INK)
+	close.add_theme_color_override("icon_pressed_color", UIKit.INK)
+	close.add_theme_constant_override("icon_max_width", 40)
+	close.click_sound = "back"
 	close.pressed.connect(queue_free)
 	_root.add_child(close)
+	_close = close
 	var legend := UIKit.label("Tap a pin to set a waypoint", "Small", HORIZONTAL_ALIGNMENT_LEFT)
 	legend.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
-	legend.position = Vector2(34, 118)
-	legend.size = Vector2(vs.x - 68, 40)
 	_root.add_child(legend)
+	_legend = legend
 	_card = PanelContainer.new()
 	_card.theme_type_variation = "Card"
 	_card.visible = false
@@ -77,9 +93,47 @@ func _ready() -> void:
 	var me := GP.actor_pos(main.player) if main and main.player else Vector3.ZERO
 	_pan = Vector2(me.x, me.z)
 	_zoom = 1.6
+	_layout()
+	get_viewport().size_changed.connect(_layout)
 	_gather()
 	if GP.waypoint is Vector3:
 		_show_card(-1)
+
+## Keep the header clear of the camera cut-out and the card clear of the gesture bar.
+func _layout() -> void:
+	_ins = UIKit.safe_insets(get_viewport(), 20.0)
+	var vs := _root.get_viewport_rect().size
+	_title.position = Vector2(_ins.x + 14, _ins.y + 14)
+	_title.size = Vector2(vs.x - 200, 64)
+	_legend.position = Vector2(_ins.x + 14, _ins.y + 78)
+	_legend.size = Vector2(vs.x - 200, 40)
+	_close.position = Vector2(vs.x - _ins.z - 104, _ins.y + 18)
+	_close.size = Vector2(96, 96)
+	var vr := _view_rect()
+	_frame.position = vr.position
+	_frame.size = vr.size
+	_place_card()
+
+func _place_card() -> void:
+	var vs := _root.get_viewport_rect().size
+	_card.position = Vector2(_ins.x + 4, vs.y - _ins.w - 280)
+	_card.size = Vector2(vs.x - _ins.x - _ins.z - 8, 0)
+	await get_tree().process_frame            # wrapped labels know their height a frame later
+	if is_instance_valid(_card):
+		_card.size.y = 0.0
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		_dismiss()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and UIKit.is_top_overlay(self):
+		_dismiss()
+
+func _dismiss() -> void:
+	UIKit.play("close")
+	queue_free()
 
 ## What's worth going to right now.
 func _gather() -> void:
@@ -107,7 +161,7 @@ func _gather() -> void:
 				"sub": ("Ready to restore: " if ready else "Restore for ") + UIKit.fmt(cost) + " coins", "col": Color("#3aa6a0")})
 	if main and main.mansion:
 		var n := Game.mansion_next()
-		_items.append({"pos": main.mansion.global_position, "icon": "home", "title": "Your Mansion",
+		_items.append({"pos": main.mansion.global_position, "icon": "home", "title": "Nan's House",
 			"sub": ("Next: " + str(n.get("name", ""))) if not n.is_empty() else "All rebuilt!", "col": Color("#b388ff")})
 	for g in GP.spots("home_garage"):
 		_items.append({"pos": g.pos, "icon": "car", "title": "Home Garage", "sub": "Change ride, upgrades", "col": Color("#4d96ff")})
@@ -116,7 +170,8 @@ func _gather() -> void:
 # ------------------------------------------------------------------ drawing
 func _view_rect() -> Rect2:
 	var vs := _root.get_viewport_rect().size
-	return Rect2(Vector2(16, 170), Vector2(vs.x - 32, vs.y - 170 - 330))
+	var top := _ins.y + 132.0
+	return Rect2(Vector2(16, top), Vector2(vs.x - 32, vs.y - top - _ins.w - 300))
 
 func _px_per_m() -> float:
 	var vr := _view_rect()
@@ -128,28 +183,29 @@ func world_to_screen(p: Vector3) -> Vector2:
 
 func _draw() -> void:
 	var vr := _view_rect()
-	_map.draw_rect(vr, Color(0.55, 0.75, 0.5))
+	_map.draw_set_transform(-vr.position)          # everything below is in screen coordinates
 	if _tex:
 		var tl := world_to_screen(Vector3(_rect.position.x, 0, _rect.position.y))
 		var br := world_to_screen(Vector3(_rect.end.x, 0, _rect.end.y))
 		var dst := Rect2(tl, br - tl)
+		if br.y < vr.end.y:                    # the sea carries on past the edge of the picture
+			_map.draw_rect(Rect2(vr.position.x, br.y - 1.0, vr.size.x, vr.end.y - br.y + 1.0), Color("#5bb3d4"))
 		var clip := dst.intersection(vr)
 		if clip.has_area():
 			var tsz := Vector2(_tex.get_size())
 			var src := Rect2((clip.position - dst.position) / dst.size * tsz, clip.size / dst.size * tsz)
 			_map.draw_texture_rect_region(_tex, clip, src)
-	var font := _root.get_theme_default_font()
 	for i in _items.size():
 		var it: Dictionary = _items[i]
 		var sp := world_to_screen(it.pos)
-		if not vr.grow(-8).has_point(sp):
+		if not vr.grow(PIN).has_point(sp):
 			continue
 		var big := i == _sel
 		var r := PIN * (0.62 if big else 0.5)
 		_map.draw_circle(sp + Vector2(0, 4), r + 3, Color(0, 0, 0, 0.25))
 		_map.draw_circle(sp, r + 3, Color.WHITE)
 		_map.draw_circle(sp, r, it.col)
-		var ic := UIKit.icon(str(it.icon), "glyph")
+		var ic := UIKit.icon(str(it.icon), "solid")
 		if ic:
 			var s := r * 1.2
 			_map.draw_texture_rect(ic, Rect2(sp - Vector2(s, s) * 0.5, Vector2(s, s)), false)
@@ -166,12 +222,10 @@ func _draw() -> void:
 		var yaw := cam.global_rotation.y if cam else 0.0
 		var fwd := Vector2(-sin(yaw), -cos(yaw))
 		var right := Vector2(-fwd.y, fwd.x)
-		var pts := PackedVector2Array([sp + fwd * 22, sp - fwd * 14 + right * 15, sp - fwd * 6, sp - fwd * 14 - right * 15])
+		var pts := PackedVector2Array([sp + fwd * 40, sp - fwd * 26 + right * 28, sp - fwd * 12, sp - fwd * 26 - right * 28])
 		_map.draw_colored_polygon(pts, Color.WHITE)
-		var pts2 := PackedVector2Array([sp + fwd * 16, sp - fwd * 9 + right * 10, sp - fwd * 3, sp - fwd * 9 - right * 10])
+		var pts2 := PackedVector2Array([sp + fwd * 29, sp - fwd * 17 + right * 18, sp - fwd * 6, sp - fwd * 17 - right * 18])
 		_map.draw_colored_polygon(pts2, UIKit.CORAL)
-	if font:
-		pass
 
 func _process(_d: float) -> void:
 	_map.queue_redraw()
@@ -246,8 +300,8 @@ func _tap(at: Vector2) -> void:
 
 func _show_card(i: int) -> void:
 	for c in _card.get_children():
+		_card.remove_child(c)
 		c.queue_free()
-	var vs := _root.get_viewport_rect().size
 	var v := UIKit.vbox(10)
 	var h := UIKit.hbox(14)
 	var title := ""
@@ -291,6 +345,5 @@ func _show_card(i: int) -> void:
 	v.add_child(bh)
 	_card.add_child(v)
 	_card.visible = true
-	_card.position = Vector2(24, vs.y - 300)
-	_card.size = Vector2(vs.x - 48, 0)
 	UIKit.make_shrinkable(_card)
+	_place_card()

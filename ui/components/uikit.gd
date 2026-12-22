@@ -124,7 +124,7 @@ static func margin(m: int) -> MarginContainer:
 static func chip(icon_name: String, text: String, variation := "ChipGold", size := 40) -> PanelContainer:
 	var p := panel(variation)
 	var h := hbox(8)
-	h.add_child(icon_rect(icon_name, size, "glyph"))
+	h.add_child(icon_rect(icon_name, size, "glyph", TEAL if icon_name == "check" else Color.WHITE))   # the tick is white art
 	var l := label(text, "Subheading")
 	l.add_theme_font_size_override("font_size", int(size * 0.8))
 	h.add_child(l)
@@ -215,6 +215,16 @@ static func safe_insets(vp: Viewport, min_pad := 20.0) -> Vector4:
 	res.z = maxf(min_pad, (win.x - safe.end.x) * k.x)
 	res.w = maxf(min_pad, (win.y - safe.end.y) * k.y)
 	return res
+
+## Full-screen layers (menu, map, storybook, reveals) join this group so the Android Back button
+## closes only the one on top, never two at once.
+const OVERLAY_GROUP := "ui_overlay"
+static func is_top_overlay(me: CanvasLayer) -> bool:
+	for n in me.get_tree().get_nodes_in_group(OVERLAY_GROUP):
+		var c := n as CanvasLayer
+		if c and c != me and c.visible and c.layer > me.layer:
+			return false
+	return true
 
 static func play(name: String) -> void:
 	var tree := Engine.get_main_loop() as SceneTree

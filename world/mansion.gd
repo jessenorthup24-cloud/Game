@@ -60,10 +60,7 @@ func _ready() -> void:
 func _update_sign() -> void:
 	var total := Game.mansion_total()
 	_sign.visible = Game.mansion_stage < total
-	_sign.text = "Your Mansion\nStage %d / %d" % [Game.mansion_stage, total]
-
-func built_count() -> int:
-	return 1 + Game.mansion_stage
+	_sign.text = "Nan's House\nStage %d / %d" % [Game.mansion_stage, total]
 
 func _apply(count: int) -> void:
 	for i in _stages.size():
@@ -82,7 +79,6 @@ func _on_built(paid: int) -> void:
 	var st := _stages[index]
 	st.transform = Transform3D(Basis.IDENTITY, _base[index])
 	st.scale = Vector3(1.0, 0.001, 1.0)
-	st.visible = true
 	st.visible = false
 	var tw := create_tween()
 	tw.tween_interval(1.4)            # camera arrives, you see the site as it was
@@ -108,6 +104,7 @@ func _pop_out(n: Node3D) -> void:
 ## One solid box for the house once the ground-floor walls stand (the garage stays drivable up to
 ## its open door); everything else on the plot (lawn, driveway, pool deck) is walkable.
 func _update_collision(count: int) -> void:
+	_update_stage_bodies(count)
 	var want := count > HOUSE_STAGE
 	if want and _house_body == null:
 		var box := AABB()
@@ -133,3 +130,47 @@ func _update_collision(count: int) -> void:
 	elif not want and _house_body:
 		_house_body.queue_free()
 		_house_body = null
+
+## Everything else that stands on the plot (scaffolding, timber frames, terrace furniture, hedges,
+## trees, statues) is solid in its real shape while it's there. Flat ground (lot, lawn, slab) stays
+## walkable and drivable, and the rooms are inside the house box.
+const OUTSIDE := [2, 3, 6, 12, 13, 14]
+var _stage_bodies := {}
+func _update_stage_bodies(count: int) -> void:
+	for i in OUTSIDE:
+		if i >= _stages.size():
+			continue
+		var retired: bool = RETIRE.has(i) and count > int(RETIRE[i])
+		var want: bool = i < count and not retired
+		if want and not _stage_bodies.has(i):
+			var body := StaticBody3D.new()
+			body.collision_layer = GP.LAYER_WORLD
+			for mi in _stages[i].find_children("*", "MeshInstance3D", true, false):
+				var m := mi as MeshInstance3D
+				if m.mesh == null:
+					continue
+				var xf := global_transform.affine_inverse() * m.global_transform
+				var tris := PackedVector3Array()
+				var f := m.mesh.get_faces()
+				for k in range(0, f.size(), 3):
+					var a := xf * f[k]
+					var b := xf * f[k + 1]
+					var c := xf * f[k + 2]
+					var top := maxf(a.y, maxf(b.y, c.y))
+					var low := minf(a.y, minf(b.y, c.y))
+					if top < 0.35 or low > 3.2:      # flat paving, or high overhead
+						continue
+					tris.append_array([a, b, c])
+				if tris.size() < 3:
+					continue
+				var sh := ConcavePolygonShape3D.new()
+				sh.set_faces(tris)
+				sh.backface_collision = true
+				var cs := CollisionShape3D.new()
+				cs.shape = sh
+				body.add_child(cs)
+			add_child(body)
+			_stage_bodies[i] = body
+		elif not want and _stage_bodies.has(i):
+			(_stage_bodies[i] as Node).queue_free()
+			_stage_bodies.erase(i)

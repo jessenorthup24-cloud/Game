@@ -1,9 +1,10 @@
 extends CanvasLayer
-## Town Menu (Agent C): tabs Town, Garage, Album, Wishes, Settings. Instanced by B's Main.
+## Town Menu (Agent C): tabs Story, Town, Garage, Album, Wishes, Settings. Instanced by B's Main.
 ## Opens on Events.request_open_menu(tab) / "pause" action; pauses the tree while open and emits
 ## Events.request_pause(open) + Events.menu_visibility_changed(open).
 
 const TABS := [
+	["story", "Story", "quest-scroll"],
 	["town", "Town", "home"],
 	["garage", "Garage", "car"],
 	["album", "Album", "collection-book"],
@@ -13,6 +14,7 @@ const TABS := [
 const TAB_SCRIPTS := {
 	"town": "res://ui/menu/tab_town.gd", "garage": "res://ui/menu/tab_garage.gd", "album": "res://ui/menu/tab_album.gd",
 	"wishes": "res://ui/menu/tab_wishes.gd", "settings": "res://ui/menu/tab_settings.gd",
+	"story": "res://ui/menu/tab_story.gd",
 }
 
 var is_open := false
@@ -120,13 +122,13 @@ func _build_sheet() -> void:
 		bv.set_anchors_preset(Control.PRESET_FULL_RECT)
 		bv.alignment = BoxContainer.ALIGNMENT_CENTER
 		bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var ic := UIKit.icon_rect(t[2], 64, "color")
+		var ic := UIKit.icon_rect(t[2], 60, "color")
 		ic.name = "Icon"
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		bv.add_child(ic)
 		var l := UIKit.label(t[1], "Caption", HORIZONTAL_ALIGNMENT_CENTER)
 		l.name = "Cap"
-		l.add_theme_font_size_override("font_size", 23)
+		l.add_theme_font_size_override("font_size", 22)
 		bv.add_child(l)
 		b.add_child(bv)
 		b.pressed.connect(show_tab.bind(t[0]))
@@ -218,7 +220,7 @@ func show_tab(tab: String, instant := false) -> void:
 			UIKit.punch(b.find_child("Icon", true, false), 0.25)
 	for row in TABS:
 		if row[0] == tab:
-			_title.text = {"town": "Town Projects", "garage": "Garage", "album": "Album", "wishes": "Town Wishes", "settings": "Settings"}[tab]
+			_title.text = {"story": "Our Story", "town": "Town Projects", "garage": "Garage", "album": "Album", "wishes": "Town Wishes", "settings": "Settings"}[tab]
 	var page := _page(tab)
 	for k in _pages:
 		if k != tab:
@@ -261,7 +263,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_open:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_open and UIKit.is_top_overlay(self):
 		close()
 
 # ------------------------------------------------------------------ in-menu feedback

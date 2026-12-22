@@ -101,7 +101,9 @@ func place(parent: Node3D, item: String, pos: Vector3, yaw := 0.0, scale := 1.0,
 		mi.visibility_range_end_margin = vis_end * 0.1
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	parent.add_child(mi)
-	if collide == "box":
+	if collide == "" or (collide == "cyl" and _longest(m, scale) < 2.7):
+		_make_physical(parent, item, m, mi, pos, yaw, scale)
+	elif collide == "box":
 		var ab := m.get_aabb()
 		var size := ab.size * scale
 		var c := (ab.position + ab.size * 0.5) * scale
@@ -109,9 +111,7 @@ func place(parent: Node3D, item: String, pos: Vector3, yaw := 0.0, scale := 1.0,
 		body.position = pos + c.rotated(Vector3.UP, yaw + PI)
 		body.rotation.y = yaw + PI
 	elif collide == "cyl":
-		var ab2 := m.get_aabb()
-		var r: float = clampf(min(ab2.size.x, ab2.size.z) * scale * 0.18, 0.25, 0.8)
-		_cyl_body(parent, r, ab2.size.y * scale, pos)
+		_cyl_body(parent, _trunk_radius(m, scale), m.get_aabb().size.y * scale, pos)
 	return mi
 
 func _box_body(parent: Node3D, size: Vector3, pos: Vector3, yaw := 0.0) -> StaticBody3D:
@@ -135,38 +135,188 @@ func _cyl_body(parent: Node3D, radius: float, height: float, pos: Vector3) -> St
 	parent.add_child(body)
 	return body
 
+# =====================================================================
+# everything is physical (see PropPhysics)
+# =====================================================================
+const HEDGE := "Vung20_Item_090"
+const CROPS := ["Vung19_Item_029", "Vung19_Item_030", "Vung19_Item_031", "Vung19_Item_032", "Vung19_Item_038", "Vung19_Item_039", "Vung19_Item_040"]
+const LAMP := "Vung06_Item_351"
+## Handled by hand (fountain basin, lighthouse, solar rows) or out in the water.
+const NO_AUTO := ["Vung06_Item_352", "Vung19_Item_004", "Vung12_Item_201", "Vung04_Item_041"]
+## item -> [kind, mass kg]. Anything not listed is weighed by its size.
+const KINDS := {
+	"Vung19_Item_008": ["fence", 16.0], "Vung20_Item_084": ["fence", 20.0], "Vung20_Item_085": ["fence", 20.0],
+	"Vung16_Item_035": ["metal", 24.0], "Vung01_Item_268": ["bench", 42.0], "Vung22_Item_017": ["bench", 34.0],
+	"Vung20_Item_089": ["bench", 60.0], "Vung01_Item_153": ["metal", 15.0], "Vung17_Item_169": ["plastic", 5.0],
+	"Vung17_Item_087": ["metal", 14.0], "Vung17_Item_118": ["plastic", 38.0], "Vung06_Item_281": ["metal", 26.0],
+	"Vung06_Item_280": ["metal", 30.0], "Vung12_Item_320": ["crate", 95.0],
+	"Vung19_Item_026": ["wood", 12.0], "Vung22_Item_069": ["food", 7.0], "Vung22_Item_070": ["food", 7.0], "Vung22_Item_043": ["food", 12.0], "Vung22_Item_044": ["food", 12.0],
+	"Vung24_Item_004": ["wood", 11.0], "Vung24_Item_019": ["plastic", 4.0], "Vung24_Item_013": ["plastic", 4.0], "Vung24_Item_011": ["plastic", 6.0],
+	"Vung24_Item_027": ["wood", 18.0], "Vung24_Item_028": ["wood", 18.0], "Vung24_Item_021": ["wood", 12.0],
+}
+var props: Array = []            # loose things (PropPhysics.setup reads these three)
+var bushes: Array = []           # {xf, r, kind, touched}
+var critters: Array = []         # animal MeshInstance3Ds
+var plant_mats := {}
+var _prop_pending: Array = []    # [batch key, index, prop dict]
+var _foot := {}                  # mesh -> {scale key -> AABB of the part below head height}
+
+func _plant_reach(item: String) -> float:
+	if BUSHES.has(item) or item == HEDGE:
+		return 1.2
+	if GRASS.has(item) or FLOWERS.has(item) or CROPS.has(item):
+		return 0.5
+	return 0.0
+
+func plant_mat(reach: float) -> ShaderMaterial:
+	if not plant_mats.has(reach):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://world/shaders/plant.gdshader")
+		m.set_shader_parameter("albedo_tex", (load("res://assets/props/kit_mat.tres") as StandardMaterial3D).albedo_texture)
+		m.set_shader_parameter("reach", reach)
+		m.set_shader_parameter("sway", 0.012 if reach > 1.0 else 0.05)
+		plant_mats[reach] = m
+	return plant_mats[reach]
+
+func _is_animal(item: String) -> bool:
+	return item.begins_with("Vung23_")
+
+func _longest(m: Mesh, scale: float) -> float:
+	var s := m.get_aabb().size * scale
+	return maxf(s.x, maxf(s.y, s.z))
+
+## Bounds of the part of a mesh you can actually bump into (below 1.5 m): a parasol's pole, not its
+## canopy; a tree's trunk and lowest skirt of branches, not its crown.
+func footprint(m: Mesh, scale: float) -> AABB:
+	var k := snappedf(scale, 0.05)
+	if not _foot.has(m):
+		_foot[m] = {}
+	if _foot[m].has(k):
+		return _foot[m][k]
+	var full := m.get_aabb()
+	var lim := full.position.y + 1.5 / maxf(k, 0.01)
+	var out := AABB()
+	var first := true
+	if full.end.y <= lim:
+		out = full
+	else:
+		for si in m.get_surface_count():
+			for v in (m.surface_get_arrays(si)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+				if v.y <= lim:
+					out = AABB(v, Vector3.ZERO) if first else out.expand(v)
+					first = false
+		if first:
+			out = full
+	out = AABB(out.position * k, out.size * k)
+	_foot[m][k] = out
+	return out
+
+func _trunk_radius(m: Mesh, scale: float) -> float:
+	var f := footprint(m, scale)
+	return clampf(minf(f.size.x, f.size.z) * 0.42, 0.3, 1.7)
+
+## Describe one loose thing and give it the body that people bump into. `at` is its place in the
+## world; the body goes under `parent` at `pos` so a restoration site can switch it on and off.
+func _prop(parent: Node3D, item: String, m: Mesh, at: Transform3D, pos: Vector3, yaw: float, scale: float) -> Dictionary:
+	var f := footprint(m, scale)
+	var full := m.get_aabb().size * scale
+	var kind := "crate"
+	var vol := full.x * full.y * full.z
+	var mass := clampf(vol * 26.0, 5.0, 130.0)
+	if KINDS.has(item):
+		kind = KINDS[item][0]
+		mass = KINDS[item][1]
+	elif ROCKS.has(item):
+		kind = "rock"
+		mass = clampf(vol * 420.0, 2.0, 160.0)
+	var half := Vector3(maxf(f.size.x, 0.12), full.y, maxf(f.size.z, 0.12)) * 0.5
+	var mid := f.get_center()
+	mid.y = full.y * 0.5
+	var body: StaticBody3D = null
+	if full.y > 0.42:
+		body = _box_body(parent, Vector3(half.x * 1.9, minf(full.y, 3.0), half.z * 1.9), pos + Vector3(mid.x, minf(full.y, 3.0) * 0.5, mid.z).rotated(Vector3.UP, yaw + PI), yaw + PI)
+		body.collision_layer = GP.LAYER_PROPS
+	return {"mesh": m, "node": null, "mmi": null, "idx": 0, "xf": at, "c": at.origin + Vector3(mid.x, 0, mid.z).rotated(Vector3.UP, at.basis.get_euler().y),
+		"half": half, "mid": mid, "scale": scale, "mass": mass, "kind": kind, "body": body, "broken": false}
+
+## Decide what a placed kit item does when touched: plants bend, animals dodge, loose things can be
+## knocked flying, and whatever is too big for that is solid.
+func _make_physical(parent: Node3D, item: String, m: Mesh, mi: MeshInstance3D, pos: Vector3, yaw: float, scale: float) -> void:
+	var reach := _plant_reach(item)
+	if reach > 0.0:
+		mi.material_override = plant_mat(reach)
+		if reach > 1.0:
+			bushes.append({"xf": mi.global_transform, "r": maxf(m.get_aabb().size.x, m.get_aabb().size.z) * scale * 0.5, "kind": "bush", "touched": false})
+		return
+	if _is_animal(item):
+		critters.append(mi)
+		return
+	if NO_AUTO.has(item) or mi.global_position.y < -0.5:
+		return
+	if item == LAMP:
+		_cyl_body(parent, 0.18, 4.0, pos)
+		return
+	var full := m.get_aabb().size * scale
+	if full.y < 0.12:
+		return                       # towels and the like: flat on the ground
+	if _too_big(item, full):
+		var f := footprint(m, scale)
+		var h := minf(full.y, 4.0)
+		var c := f.get_center()
+		_box_body(parent, Vector3(f.size.x * 0.88, h, f.size.z * 0.88), pos + Vector3(c.x, h * 0.5, c.z).rotated(Vector3.UP, yaw + PI), yaw + PI)
+		return
+	var p := _prop(parent, item, m, mi.global_transform, pos, yaw, scale)
+	p.node = mi
+	props.append(p)
+
+func _too_big(item: String, full: Vector3) -> bool:
+	if ROCKS.has(item):
+		return full.y > 1.7
+	return maxf(full.x, maxf(full.y, full.z)) > 4.3 or full.x * full.y * full.z > 34.0
+
 ## Queue an instance for a MultiMesh batch (static, repeated items).
 func batch(item: String, pos: Vector3, yaw := 0.0, scale := 1.0, shadow := true, vis := 0.0) -> void:
+	if _is_animal(item):
+		place(root, item, pos, yaw, scale, "", vis)      # animals move about: they can't be batched
+		return
 	var key := "%s|%s|%d" % [item, shadow, int(vis)]
 	if not mm_batches.has(key):
 		mm_batches[key] = []
 	mm_batches[key].append(Transform3D(Basis(Vector3.UP, yaw + PI).scaled(Vector3.ONE * scale), pos))
-	var kind := _break_kind(item)
-	if kind != "":
-		_break_pending.append([key, mm_batches[key].size() - 1, pos, kind, yaw])
+	var idx: int = mm_batches[key].size() - 1
+	var reach := _plant_reach(item)
+	if reach > 0.0:
+		if not GRASS.has(item) and not CROPS.has(item) or item == FLOWERS[0]:
+			var ps := P.size(item) * scale
+			bushes.append({"xf": mm_batches[key][idx], "r": maxf(maxf(ps.x, ps.z) * 0.5, 0.3), "kind": "bush" if reach > 1.0 else "flowers", "touched": false})
+		return
+	if NO_AUTO.has(item) or item == LAMP or _is_tree(item) or pos.y < -0.5:
+		return                       # lamps and trees get their own trunk where they're planted
+	var m := P.get_mesh(item)
+	if m == null:
+		push_warning("town: kit item %s is missing" % item)
+		return
+	var full := m.get_aabb().size * scale
+	if full.y < 0.12:
+		return
+	if _too_big(item, full):
+		var f := footprint(m, scale)
+		var c := f.get_center()
+		var h := minf(full.y, 4.0)
+		_box_body(statics, Vector3(f.size.x * 0.88, h, f.size.z * 0.88), pos + Vector3(c.x, h * 0.5, c.z).rotated(Vector3.UP, yaw + PI), yaw + PI)
+		return
+	_prop_pending.append([key, idx, _prop(statics, item, m, mm_batches[key][idx], pos, yaw, scale)])
 
-## Small things a car can smash through (Breakables): bushes, flowers, fences, mailboxes.
-var _break_pending: Array = []
-var fence_bodies := {}           # _pk(pos) -> StaticBody3D of a field-fence section
-static func _pk(p: Vector3) -> Vector2i:
-	return Vector2i(roundi(p.x * 10.0), roundi(p.z * 10.0))
-var breakables: Array = []       # {mmi, idx, xf, pos, kind, yaw, broken}
-const YARD_FENCE := "Vung19_Item_008"
-const FIELD_FENCE := "Vung20_Item_084"
-const YARD_MAILBOX := "Vung01_Item_153"
-func _break_kind(item: String) -> String:
-	if BUSHES.has(item):
-		return "bush"
-	if FLOWERS.has(item):
-		return "flowers"
-	if item == YARD_FENCE or item == FIELD_FENCE:
-		return "fence"
-	if item == YARD_MAILBOX:
-		return "mailbox"
-	return ""
+func _is_tree(item: String) -> bool:
+	return STREET_TREES.has(item) or MAPLES.has(item) or BIG_TREES.has(item) or PINES.has(item) or PALMS.has(item)
 
 func _flush_multimeshes() -> void:
 	var node := Node3D.new(); node.name = "Batches"; root.add_child(node)
+	var pending := {}
+	for pp in _prop_pending:
+		if not pending.has(pp[0]):
+			pending[pp[0]] = []
+		pending[pp[0]].append(pp)
 	# split big batches into spatial chunks so they cull
 	for key in mm_batches:
 		var parts: PackedStringArray = key.split("|")
@@ -193,12 +343,14 @@ func _flush_multimeshes() -> void:
 				mmi.visibility_range_end_margin = 10.0
 				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			node.add_child(mmi)
-		for bp in _break_pending:
-			if bp[0] != key:
-				continue
-			var w: Array = where[bp[1]]
-			breakables.append({"mmi": mmis[w[0]], "idx": w[1], "xf": list[bp[1]], "pos": bp[2], "kind": bp[3], "yaw": bp[4], "broken": false,
-				"body": fence_bodies.get(_pk(bp[2]))})
+			if _plant_reach(parts[0]) > 0.0:
+				mmi.material_override = plant_mat(_plant_reach(parts[0]))
+		for pp in pending.get(key, []):
+			var w: Array = where[pp[1]]
+			var p: Dictionary = pp[2]
+			p.mmi = mmis[w[0]]
+			p.idx = w[1]
+			props.append(p)
 
 func fit_scale(item: String, w: float, d: float, lo := 0.6, hi := 1.6) -> float:
 	var s := P.size(item)
@@ -289,7 +441,7 @@ func _yard(l: Dictionary, item: String, s: float) -> void:
 				batch(pick(BUSHES), q, rng.randf() * TAU, rng.randf_range(0.9, 1.3), true, 90)
 				batch(pick(FLOWERS), q + fwd * 0.9 + right * 0.6, rng.randf() * TAU, 1.3, false, 60)
 				batch(pick(FLOWERS), q + fwd * 0.9 - right * 0.6, rng.randf() * TAU, 1.3, false, 60)
-			batch("Vung01_Item_153", front + right * (bs.x * 0.5 - 0.5) + fwd * 0.6, yaw, 1.6, true, 60)
+			batch("Vung01_Item_153", front + right * (bs.x * 0.5 - 0.5) + fwd * 0.6, yaw, 0.9, true, 60)
 			if rng.randf() < 0.5:
 				var fence := "Vung19_Item_008"
 				var n := int(bs.x / 2.0)
@@ -513,16 +665,6 @@ func _before_state(before: Node3D, fp: Vector2, id: String) -> void:
 func _off_road(sxf: Transform3D, local: Vector3, margin: float) -> bool:
 	var w := sxf * local
 	return town.roads.distance_to_road(Vector2(w.x, w.z)) > margin
-
-func _box_off_road(sxf: Transform3D, size: Vector2, margin: float) -> bool:
-	for i in 9:
-		for j in 9:
-			if i != 0 and i != 8 and j != 0 and j != 8 and (i + j) % 2 == 1:
-				continue
-			var q := Vector3((i / 8.0 - 0.5) * size.x, 0, (j / 8.0 - 0.5) * size.y)
-			if not _off_road(sxf, q, margin):
-				return false
-	return true
 
 func _paving_disc(parent: Node3D, r: float) -> void:
 	var mi := MeshInstance3D.new()
@@ -828,7 +970,8 @@ func _plaza() -> void:
 		batch("Vung01_Item_268", Vector3(x, 0, -6.0), 0.0, 1.6, true, 70)
 		batch("Vung01_Item_268", Vector3(x, 0, 6.0), PI, 1.6, true, 70)
 	for c in [Vector2(-30, 0), Vector2(30, 0), Vector2(0, -26), Vector2(0, 26)]:
-		batch("Vung06_Item_351", Vector3(c.x, 0, c.y), 0.0, 1.6, true, 140)
+		batch(LAMP, Vector3(c.x, 0, c.y), 0.0, 1.6, true, 140)
+		_cyl_body(statics, 0.18, 4.0, Vector3(c.x, 0, c.y))
 	# lawns with flowers and hedges either side of the fountain
 	for sx in [-1.0, 1.0]:
 		var lawn := MeshInstance3D.new()
@@ -868,8 +1011,7 @@ func _in_lot(p: Vector2, margin: float) -> bool:
 const FENCE_GAP := 1.2
 
 ## A straight run of 2.2 m fence sections from a to b (axis-aligned). Sections that would sit on or
-## hang over a road are left out (an open gateway where the road goes through), and each unbroken
-## stretch gets one solid collider so you can't drive through the fence.
+## hang over a road are left out (an open gateway where the road goes through).
 func _fence_line(item: String, a: Vector2, b: Vector2) -> void:
 	var dir := (b - a).normalized()
 	var yaw := 0.0 if absf(dir.x) > 0.5 else PI / 2
@@ -884,11 +1026,6 @@ func _fence_line(item: String, a: Vector2, b: Vector2) -> void:
 			continue
 		var at := Vector3(c.x, 0, c.y)
 		batch(item, at, yaw, 1.0, true, 90)
-		# a section blocks people on foot; vehicles smash through it (Breakables)
-		var size := Vector3(2.2, 1.2, 0.25) if yaw == 0.0 else Vector3(0.25, 1.2, 2.2)
-		var body := _box_body(statics, size, at + Vector3.UP * 0.6)
-		body.collision_layer = GP.LAYER_PROPS
-		fence_bodies[_pk(at)] = body
 
 ## One fenced field of `crop` filling rect r (already clear of roads and lots).
 func _field(r: Rect2, crop: String, soil: Material) -> void:
@@ -995,10 +1132,6 @@ void fragment(){ float r = 0.5 + 0.5 * sin(wp.x * 3.14159 / 1.25); ALBEDO = mix(
 		batch("Vung20_Item_085", Vector3(pad.end.x, 0, t2 + 1.05), PI / 2, 1.0, true, 90)
 		t2 += 2.1
 	tree_cols.append([pad.get_center(), 18.0])
-	_box_body(statics, Vector3(pad.size.x, 2, 0.5), Vector3(pad.get_center().x, 1, pad.position.y))
-	_box_body(statics, Vector3(pad.size.x, 2, 0.5), Vector3(pad.get_center().x, 1, pad.end.y))
-	_box_body(statics, Vector3(0.5, 2, pad.size.y), Vector3(pad.position.x, 1, pad.get_center().y))
-	_box_body(statics, Vector3(0.5, 2, pad.size.y), Vector3(pad.end.x, 1, pad.get_center().y))
 	for i in 10:
 		var q := Vector2(rng.randf_range(-250, -120), rng.randf_range(-240, 80))
 		if free_spot(q, 2.0):
@@ -1133,7 +1266,9 @@ func _tree_at(p: Vector2, set: Array, scale := 1.0, force := false) -> void:
 	var s := clampf(target / h, 0.5, 2.0) * scale * rng.randf_range(0.85, 1.15)
 	batch(item, Vector3(p.x, 0, p.y), rng.randf() * TAU, s, true, 220)
 	tree_cols.append([p, 2.0])
-	_cyl_body(statics, 0.45, 4.0, Vector3(p.x, 0, p.y))
+	var tm := P.get_mesh(item)
+	if tm:
+		_cyl_body(statics, _trunk_radius(tm, s), 4.0, Vector3(p.x, 0, p.y))
 
 func _trees_and_nature() -> void:
 	for e in L.EDGES:
@@ -1225,4 +1360,4 @@ func _backdrop() -> void:
 			1: p = Vector2(rng.randf_range(-251, -244), rng.randf_range(-250, 170))
 			2: p = Vector2(rng.randf_range(244, 251), rng.randf_range(-250, 170))
 		if free_spot(p, 2.0):
-			batch(pick(PINES + BIG_TREES), Vector3(p.x, 0, p.y), rng.randf() * TAU, rng.randf_range(1.3, 1.8), true, 220)
+			_tree_at(p, PINES + BIG_TREES, 1.1, true)

@@ -243,16 +243,16 @@ func _build_environment() -> void:
 
 # keyframes: t, sky_top, horizon, sun color, sun energy, ambient energy, fog color
 const KEYS := [
-	[0.00, Color("#141c3a"), Color("#2b3560"), Color("#a8b8ff"), 0.24, 0.58, Color("#2a3460")],
-	[0.20, Color("#1c2650"), Color("#4a4f80"), Color("#a8b8ff"), 0.24, 0.6, Color("#343a6c")],
-	[0.25, Color("#6c86c9"), Color("#ffb38a"), Color("#ffb070"), 0.45, 0.55, Color("#e9b49a")],
+	[0.00, Color("#141c3a"), Color("#2b3560"), Color("#a8b8ff"), 0.36, 0.78, Color("#2a3460")],
+	[0.20, Color("#1c2650"), Color("#4a4f80"), Color("#a8b8ff"), 0.36, 0.78, Color("#343a6c")],
+	[0.25, Color("#6c86c9"), Color("#ffb38a"), Color("#ffb878"), 0.8, 0.8, Color("#e9b49a")],
 	[0.31, Color("#7fb6e6"), Color("#ffd9b0"), Color("#ffd8a8"), 1.05, 0.8, Color("#f2d6c0")],
 	[0.40, Color("#6fb4e8"), Color("#cfe9f5"), Color("#fff3e0"), 1.25, 0.95, Color("#d6ecf5")],
 	[0.60, Color("#6fb4e8"), Color("#cfe9f5"), Color("#fff1da"), 1.25, 0.95, Color("#d6ecf5")],
 	[0.69, Color("#80aee0"), Color("#ffd6a6"), Color("#ffcf8a"), 1.1, 0.85, Color("#f3d2b0")],
-	[0.75, Color("#5d6fb5"), Color("#ff9e6b"), Color("#ff9a5a"), 0.55, 0.6, Color("#e59a7f")],
-	[0.80, Color("#1f2a5a"), Color("#5a4f84"), Color("#a8b8ff"), 0.26, 0.6, Color("#40407a")],
-	[1.00, Color("#141c3a"), Color("#2b3560"), Color("#a8b8ff"), 0.24, 0.58, Color("#2a3460")],
+	[0.75, Color("#5d6fb5"), Color("#ff9e6b"), Color("#ffa868"), 0.85, 0.8, Color("#e59a7f")],
+	[0.80, Color("#1f2a5a"), Color("#5a4f84"), Color("#a8b8ff"), 0.38, 0.8, Color("#40407a")],
+	[1.00, Color("#141c3a"), Color("#2b3560"), Color("#a8b8ff"), 0.36, 0.78, Color("#2a3460")],
 ]
 
 func _sample(t: float) -> Array:

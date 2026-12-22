@@ -89,6 +89,18 @@ jobs:
           timeout 600 ./godot --headless --path . --fixed-fps 30 res://gameplay/tests/OnFootTest.tscn 2>&1 | tee foot_test.log | grep -E '^\[foot\] (ALL|FAILED|got|errand|mansion)' || true
           grep -q '^\[foot\] ALL OK' foot_test.log
 
+      - name: Story test (every step of the story, start to finish)
+        if: steps.secrets.outputs.ok == 'true'
+        run: |
+          STORY=1 timeout 600 ./godot --headless --path . --fixed-fps 60 res://gameplay/tests/StoryTest.tscn 2>&1 | tee story_test.log | grep -E '^\[story\] (ALL|FAIL)' || true
+          grep -q '^\[story\] ALL OK' story_test.log
+
+      - name: Clip test (nothing in town is walk-through)
+        if: steps.secrets.outputs.ok == 'true'
+        run: |
+          timeout 600 ./godot --headless --path . --fixed-fps 60 res://gameplay/tests/ClipTest.tscn 2>&1 | tee clip_test.log | grep -E '^\[clip\] (ALL|FAIL)' || true
+          grep -q '^\[clip\] ALL OK' clip_test.log
+
       - name: Import & export
         if: steps.secrets.outputs.ok == 'true'
         env:

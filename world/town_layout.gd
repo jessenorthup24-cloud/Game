@@ -71,7 +71,8 @@ const EDGES := [
 	["Rb", "Rc", "loop"], ["Rc", "Rd", "loop"], ["Rd", "Ra", "loop"],
 ]
 
-const ROAD_WIDTH := {"town": 7.6, "country": 6.6, "pier": 6.6, "loop": 10.0}
+## Every street and lane is the same road: same width, asphalt and paint. Only the race loop is wider.
+const ROAD_WIDTH := {"town": 7.6, "country": 7.6, "pier": 6.6, "loop": 10.0}
 const SIDEWALK := 2.6
 
 # Roadblocks at district entrances: [district, edge a, edge b, t along edge from a]
