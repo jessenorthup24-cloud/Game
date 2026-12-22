@@ -83,7 +83,7 @@ func _physics_process(delta: float) -> void:
 			if walker.global_position.distance_to(_last_pos) < 0.05 and _goal != null:
 				_stuck_t += delta
 				if _stuck_t > 2.0:
-					walker.global_position = (_goal as Vector3) + Vector3(0.8, 0.3, 0.8)
+					walker.global_position = (_goal as Vector3) + Vector3(0.4, 0.3, 0.4)
 					_stuck_t = 0.0
 			else:
 				_stuck_t = 0.0

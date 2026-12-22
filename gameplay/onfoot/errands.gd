@@ -23,7 +23,7 @@ const MAX_GIVERS := 4
 const TALK_RANGE := 2.8
 const CHAT_RANGE := 2.4
 const PILE_RANGE := 1.5          # walk this close to the pile to grab
-const LOOSE_RANGE := 1.0
+const LOOSE_RANGE := 1.35
 const DROP_RANGE := 1.9
 const CATCH_RANGE := 0.95
 const STOP_RANGE := 2.3
@@ -1420,7 +1420,10 @@ func _chop_hit(tr: Dictionary, w: PlayerWalker) -> void:
 		for i in 2:
 			var lg := ErrandProps.log_item()
 			add_child(lg)
-			lg.global_position = tree.global_position + dir * (1.1 + i * 1.3) + Vector3(0, 0.02, 0)
+			var spot := tree.global_position + dir * (1.1 + i * 1.3)
+			if not _is_free(spot, Vector3(0.4, 0.3, 0.4)):
+				spot = tree.global_position - dir * (1.0 + i * 0.9)      # fell against something: logs land on your side
+			lg.global_position = spot + Vector3(0, 0.02, 0)
 			lg.rotation.y = atan2(-dir.x, -dir.z) + PI / 2 + randf_range(-0.2, 0.2)
 			lg.scale = Vector3.ONE * 0.2
 			lg.create_tween().tween_property(lg, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
