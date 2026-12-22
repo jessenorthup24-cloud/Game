@@ -83,14 +83,22 @@ func _on_built(paid: int) -> void:
 	st.transform = Transform3D(Basis.IDENTITY, _base[index])
 	st.scale = Vector3(1.0, 0.001, 1.0)
 	st.visible = true
+	st.visible = false
 	var tw := create_tween()
-	tw.tween_interval(0.9)
+	tw.tween_interval(1.4)            # camera arrives, you see the site as it was
+	tw.tween_callback(func() -> void:
+		var town := get_tree().get_first_node_in_group("town")
+		if town and town.has_method("_smoke_cloud"):
+			town._smoke_cloud(global_position, 30.0)
+		UIKit.play("whoosh"))
+	tw.tween_interval(0.4)
+	tw.tween_callback(func() -> void: st.visible = true)
 	tw.tween_property(st, "scale", Vector3.ONE, 1.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func() -> void:
 		VehicleFX.poof(get_parent(), global_position + Vector3.UP * 6.0, Color(1, 0.97, 0.85, 0.9), 4.0, 40)
 		_update_collision(index + 1)
 		_update_sign())
-	Events.camera_focus.emit(global_position + Vector3.UP * 4.0, 4.5)
+	Events.camera_showcase.emit(global_position + Vector3.UP * 4.0, 6.0, 62.0, 34.0)
 
 func _pop_out(n: Node3D) -> void:
 	var tw := create_tween()

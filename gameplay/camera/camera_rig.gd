@@ -43,6 +43,7 @@ func _ready() -> void:
 	camera.current = true
 	_zoom = distance
 	Events.camera_focus.connect(focus_on)
+	Events.camera_showcase.connect(focus_on)
 	Events.player_bumped.connect(func(s): shake(s * 0.35))
 
 func set_target(t: Node3D, snap := true) -> void:
@@ -126,7 +127,7 @@ func _update_transform(delta: float) -> void:
 		var w := target as PlayerWalker
 		vel = Vector3(w.velocity.x, 0, w.velocity.z) * 0.6
 		if delta > 0.0:
-			_veh_scale = GP.damp(_veh_scale, 0.44, 2.5, delta)
+			_veh_scale = GP.damp(_veh_scale, 0.36, 2.5, delta)
 	# lazy yaw follow while moving forward (vehicles only: spd stays 0 on foot)
 	if delta > 0.0:
 		var move_k := clampf((spd - 1.5) / 7.0, 0.0, 1.0)

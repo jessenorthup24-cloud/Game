@@ -236,11 +236,14 @@ static func restore_project(id: String, ctx: Node) -> bool:
 		return false
 	UIKit.play("purchase")
 	Game.vibrate(60, 0.7)
+	# fly over and hold on it while the town plays the before -> smoke -> after reveal
 	var town := ctx.get_tree().get_first_node_in_group("town")
 	if town and town.has_method("get_restoration_sites"):
 		for s in town.get_restoration_sites():
 			if s.get("id", "") == id and s.get("pos") is Vector3:
-				Events.camera_focus.emit(s.pos, 4.0)
+				var fp: Vector2 = s.get("footprint", Vector2(12, 12))
+				var dist := clampf(maxf(fp.x, fp.y) * 1.5 + 14.0, 24.0, 62.0)
+				Events.camera_showcase.emit((s.pos as Vector3) + Vector3.UP * 2.0, 6.5, dist, 34.0)
 				break
 	return true
 

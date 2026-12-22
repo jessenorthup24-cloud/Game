@@ -22,6 +22,7 @@ signal job_completed(job: Dictionary, reward: Dictionary) # reward = {coins:int,
 signal job_cancelled(job: Dictionary)
 
 # --- HUD feeds (emitted by gameplay) ---
+signal objective_tick(text: String)                         # same objective, new text (timers): no sound or bounce
 signal objective_changed(text: String, icon: String)      # icon = UI icon name ("" = none)
 signal nav_target_changed(target: Variant)                # Vector3 world pos, or null to clear
 signal speed_changed(kmh: float)
@@ -39,6 +40,7 @@ signal request_photo_mode(on: bool)
 signal toast(text: String, icon: String)                  # small non-blocking popup
 signal big_moment(title: String, subtitle: String, icon: String)  # celebration banner
 signal camera_focus(target: Variant, seconds: float)      # Vector3 or Node3D; cinematic look-at
+signal camera_showcase(target: Variant, seconds: float, dist: float, pitch_deg: float)   # same, framed
 
 # --- Context interaction (B emits when the player is near something; C shows a contextual button) ---
 signal job_offer_nearby(job: Variant)                     # Dictionary offer, or null when left

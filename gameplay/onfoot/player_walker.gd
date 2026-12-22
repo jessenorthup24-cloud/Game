@@ -14,6 +14,7 @@ var avatar: Citizen
 var input_enabled := true
 var autopilot: Callable          # tests: returns Vector2 (world x, z) direction * 0..1
 var carrying: Node3D = null      # the errand item in our arms
+var carry_slow := 0.8            # walk speed multiplier while carrying (heavy things are slower)
 var stick_active := false
 var stick_origin := Vector2.ZERO
 var stick_pos := Vector2.ZERO
@@ -90,7 +91,7 @@ func _physics_process(delta: float) -> void:
 		if amt > 0.85:
 			speed = RUN
 		if carrying:
-			speed *= 0.8
+			speed *= carry_slow
 	var want := dir.normalized() * speed if speed > 0.0 else Vector3.ZERO
 	var acc := 26.0 if want.length() > 0.0 else 32.0
 	velocity.x = move_toward(velocity.x, want.x, acc * delta)

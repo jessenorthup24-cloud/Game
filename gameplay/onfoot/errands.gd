@@ -1,31 +1,59 @@
 extends Node
-## On-foot errands and chatting.
-## Errand givers (a "!" over their head) stand outside shops, farms, docks, yards and hangars in open
-## districts. Walk up, talk, and help: carry their boxes / crates / hay / suitcases to a door or a
-## truck. Items are picked up by walking into them and put down by walking into the drop zone.
-## Regular townsfolk can be chatted with ("Say hi"). Data: data/errands.json, data/chatter.json.
+## On-foot errands and chatting. Errand givers (a bobbing "!" over their head) wait outside shops,
+## farms, docks, building sites and hangars in open districts. Talk to them to help out:
+##
+##   load    - carry crates / buckets / suitcases from a pallet onto a parked truck's bed; each one
+##             lands in its own spot so you watch the truck fill up, then it honks and drives off.
+##   van     - toss parcels into the back of the post van (light, grab three at a time).
+##   stock   - stack a delivery on a pallet by the shop / barn / shed door; at the end it's carried in.
+##   roundup - escaped hens, ducklings or piglets scatter and run from you. Sprint, scoop one up and
+##             pop it in the pen.
+##   deliver - a post round: walk the neighborhood and drop letters / bouquets / lunchboxes into the
+##             mailboxes (flags pop up as you go).
+##
+## Every errand has a par time: beat it for a speedy tip. Pick up by walking into the pile / animal,
+## put down by walking into the glowing drop spot. Regular townsfolk can be chatted with ("Say hi").
+## Data: data/errands.json, data/chatter.json. Props: ErrandProps.
 
 const MAX_GIVERS := 4
 const TALK_RANGE := 2.8
 const CHAT_RANGE := 2.4
-const PICK_RANGE := 1.3
-const DROP_RANGE := 2.3
+const PILE_RANGE := 1.5          # walk this close to the pile to grab
+const LOOSE_RANGE := 1.0
+const DROP_RANGE := 1.9
+const CATCH_RANGE := 0.95
+const STOP_RANGE := 2.3
 const COOLDOWN := 240.0
-const GIVE_UP_RANGE := 160.0
+const GIVE_UP_RANGE := 170.0
+const COL_DROP := Color(0.23, 0.78, 0.72)
+
+## Bed of each open-backed vehicle, in model space (front is -Z): floor height, z range, half width.
+const BEDS := {
+	"truck_021": {"y": 0.90, "z0": -0.85, "z1": 2.9, "hw": 1.05},
+	"car_026": {"y": 1.15, "z0": 0.2, "z1": 2.45, "hw": 0.82},
+	"car_009": {"y": 0.98, "z0": 1.05, "z1": 2.7, "hw": 0.88},
+	"bike_001": {"y": 0.76, "z0": 0.05, "z1": 1.12, "hw": 0.5},
+}
 
 var main: Node
 var givers := {}                 # errand id -> {tpl, spot, npc, bubble, pos}
 var cooldown := {}               # errand id -> seconds left
-var active := {}                 # running errand: {tpl, giver, items:[Node3D], target:Vector3, done, count, props:[...]}
+var active := {}                 # the running errand (see _start)
 var _interact := ["", ""]        # [kind, label]
 var _talk_target: Variant = null
 var _refill_t := 2.0
 var _t := 0.0
+var _arrow: Node3D
+var _held: Array = []            # what's in our arms (bottom first); items or one animal
+static var _hinted := {}
 
 func setup(m: Node) -> void:
 	main = m
 	Events.request_walker_interact.connect(_on_interact)
 	Events.district_unlocked.connect(func(_d): _refill_t = 0.5)
+	_arrow = _make_arrow()
+	add_child(_arrow)
+	_arrow.visible = false
 
 # ------------------------------------------------------------------ givers
 func _refill() -> void:
@@ -55,9 +83,9 @@ func _refill() -> void:
 
 func _spot_taken(p: Vector3) -> bool:
 	for g in givers.values():
-		if (g.pos as Vector3).distance_to(p) < 12.0:
+		if (g.pos as Vector3).distance_to(p) < 14.0:
 			return true
-	return not active.is_empty() and (active.giver_pos as Vector3).distance_to(p) < 12.0
+	return not active.is_empty() and (active.giver_pos as Vector3).distance_to(p) < 20.0
 
 func _spawn_giver(t: Dictionary, sp: Dictionary) -> void:
 	var npc := Citizen.make(-1, 1.0, "", str(t.get("stem", "")))
@@ -94,6 +122,30 @@ func _remove_giver(id: String, fade := true) -> void:
 		else:
 			g.npc.queue_free()
 
+## Tests: put a giver for errand `id` right next to `near` (replacing any other givers).
+func force_giver(id: String, near: Vector3) -> bool:
+	var tpl := {}
+	for t in Game.table("errands"):
+		if t.id == id:
+			tpl = t
+	if tpl.is_empty():
+		return false
+	for gid in givers.keys():
+		_remove_giver(gid, false)
+	cooldown.erase(id)
+	var spots: Array = main.town.get_spots(tpl.spot, tpl.district)
+	if spots.is_empty():
+		spots = main.town.get_spots(tpl.spot)
+	if spots.is_empty():
+		return false
+	var best: Dictionary = spots[0]
+	for s in spots:
+		if GP.flat_dist(s.pos, near) < GP.flat_dist(best.pos, near):
+			best = s
+	_spawn_giver(tpl, best)
+	_refill_t = 9999.0
+	return true
+
 # ------------------------------------------------------------------ frame
 func _process(delta: float) -> void:
 	_t += delta
@@ -109,8 +161,13 @@ func _process(delta: float) -> void:
 		if is_instance_valid(g.bubble):
 			g.bubble.global_position = (g.pos as Vector3) + Vector3.UP * (2.6 + sin(_t * 3.0) * 0.12)
 	if not active.is_empty():
-		_tick_errand()
+		_tick_errand(delta)
+	_update_arrow()
 	_update_interact()
+
+func _physics_process(delta: float) -> void:
+	if not active.is_empty() and active.kind == "roundup":
+		_tick_animals(delta)
 
 func _walker() -> PlayerWalker:
 	return main.walker if main and main.walker and is_instance_valid(main.walker) else null
@@ -120,7 +177,7 @@ func _update_interact() -> void:
 	var kind := ""
 	var label := ""
 	_talk_target = null
-	if w and not w.carrying:
+	if w and _held.is_empty():
 		var best := TALK_RANGE
 		for id in givers:
 			var d: float = GP.flat_dist(givers[id].pos, w.global_position)
@@ -168,7 +225,7 @@ func _talk(id: String) -> void:
 	if main.jobs and not main.jobs.active.is_empty():
 		Events.dialog.emit(t.giver, "Finish your %s first, then come and see me!" % str(main.jobs.active.get("title", "job")), ["OK"], func(_i): pass)
 		return
-	var reward := "  (+%d coins, +%d XP)" % [_coins(t), _xp(t)]
+	var reward := "\n+%d coins, +%d XP. Be quick for a tip!" % [_coins(t), _xp(t)]
 	Events.dialog.emit(t.giver, str(t.ask) + reward, ["Sure, I'll help!", "Maybe later"], func(i: int) -> void:
 		if i == 0 and givers.has(id):
 			_start(id))
@@ -191,246 +248,931 @@ func _coins(t: Dictionary) -> int:
 func _xp(t: Dictionary) -> int:
 	return int(t.get("xp", 25))
 
-# ------------------------------------------------------------------ an errand
+# ------------------------------------------------------------------ geometry helpers
+## Is a box (half extents, yaw) clear of buildings, props and traffic? Starts 0.3 m above `base`.
+func _is_free(base: Vector3, half: Vector3, yaw := 0.0) -> bool:
+	var space := get_viewport().world_3d.direct_space_state if get_viewport() else null
+	if space == null:
+		return true
+	var q := PhysicsShapeQueryParameters3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = half * 2.0
+	q.shape = bx
+	q.collision_mask = GP.LAYER_WORLD | GP.LAYER_TRAFFIC
+	q.transform = Transform3D(Basis(Vector3.UP, yaw), base + Vector3.UP * (half.y + 0.3))
+	return space.intersect_shape(q, 1).is_empty()
+
+func _first_free(cands: Array, half: Vector3, yaw := 0.0) -> Vector3:
+	for c in cands:
+		if _is_free(c, half, yaw):
+			return c
+	return cands[0]
+
+func _ground(p: Vector3, y: float) -> Vector3:
+	return Vector3(p.x, y, p.z)
+
+# ------------------------------------------------------------------ starting an errand
 func _start(id: String) -> void:
 	var g: Dictionary = givers[id]
 	var t: Dictionary = g.tpl
-	var sp: Dictionary = g.spot
 	_remove_giver(id, false)
-	# the giver stays put (no "!") while you help
 	var npc := Citizen.make(-1, 1.0, "", str(t.get("stem", "")))
 	add_child(npc)
 	npc.global_position = g.pos
-	_face(npc, _walker().global_position)
-	var road := GP.nearest_road(g.pos)
-	var along := Vector3(road.z - g.pos.z, 0, g.pos.x - road.x).normalized()     # parallel to the road
-	if along.length() < 0.1:
-		along = Vector3.RIGHT
-	var props := [npc]
-	var target: Vector3
-	if t.target == "door" and sp.has("building"):
+	var w := _walker()
+	if w:
+		_face(npc, w.global_position)
+	var gp: Vector3 = g.pos
+	var road := GP.nearest_road(gp)
+	var side := Vector3(gp.x - road.x, 0, gp.z - road.z)        # road -> pavement
+	var curb := side.length()
+	side = side.normalized() if curb > 0.5 else Vector3.RIGHT
+	var along := Vector3(side.z, 0, -side.x)
+	var into := side
+	var sp: Dictionary = g.spot
+	if sp.get("building") is Vector3:
 		var b: Vector3 = sp.building
-		var into := Vector3(b.x - g.pos.x, 0, b.z - g.pos.z).normalized()
-		target = g.pos + into * 2.2 - along * 3.0
-		props.append(_door_mat(target))
-	else:
-		# a parked truck / van / cart at the kerb; drop zone at its back
-		var truck := _parked_truck(road, along, t.target == "cart")
-		props.append(truck)
-		var half: float = truck.get_meta("half_len", 2.5)
-		target = truck.global_position + along * (half + 1.6)
-		target.y = g.pos.y
-	var ring := _ring()
-	add_child(ring)
-	ring.global_position = target + Vector3.UP * 0.05
-	props.append(ring)
-	var items := []
-	for i in int(t.get("count", 4)):
-		var it := _make_item(str(t.get("item", "box")))
-		add_child(it)
-		var jitter := Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))
-		it.global_position = g.pos + along * (3.5 + (i % 3) * 0.9) + jitter
-		it.global_position.y = g.pos.y
-		it.rotation.y = randf() * TAU
-		items.append(it)
-	active = {"tpl": t, "giver": npc, "giver_pos": g.pos, "items": items, "target": target, "count": 0,
-		"total": items.size(), "props": props, "stack": 0}
+		var d := Vector3(b.x - gp.x, 0, b.z - gp.z)
+		if d.length() > 0.5:
+			into = d.normalized()
+	active = {"tpl": t, "kind": str(t.get("kind", "stock")), "giver": npc, "giver_pos": gp, "road": road,
+		"side": side, "along": along, "into": into, "curb": curb, "props": [], "items": [], "pile": [],
+		"loose": [], "placed": 0, "count": 0, "total": int(t.get("count", 4)), "t0": _t, "par": 60.0,
+		"say_t": 0.0, "line_i": 0, "done": false}
+	match active.kind:
+		"load", "van":
+			_setup_vehicle()
+		"roundup":
+			_setup_roundup()
+		"deliver":
+			if not _setup_deliver():
+				active.kind = "stock"
+				_setup_stock()
+		_:
+			_setup_stock()
+	active.props.append(npc)
+	_say(_opening_line(), 3.0)
 	_announce()
+	_hint_once()
 	UIKit.play("confirm")
 
-func _announce() -> void:
+func _opening_line() -> String:
+	match active.kind:
+		"roundup": return "They went that way!"
+		"deliver": return "Thank you so much!"
+		_: return "Over here!"
+
+func _hint_once() -> void:
+	var k: String = active.kind
+	if _hinted.has(k):
+		return
+	_hinted[k] = true
+	var text := ""
+	match k:
+		"load": text = "Walk into the pallet to grab, then into the glowing spot behind the truck"
+		"van": text = "Parcels are light: grab up to three, then walk to the van's back doors"
+		"stock": text = "Walk into the pile to grab, then into the glowing spot by the door"
+		"roundup": text = "Push the stick all the way to sprint. Catch one, then carry it to the pen"
+		"deliver": text = "Follow the arrow and walk up to each mailbox"
+	Events.hud_hint.emit(text, "touch-hold", 6.0)
+
+## The delivery pile: a pallet stacked neatly with the items, on the pavement beside the giver.
+func _make_pile(at: Vector3, yaw: float) -> void:
+	var pal := ErrandProps.pallet()
+	add_child(pal)
+	pal.global_position = at
+	pal.rotation.y = yaw
+	active.props.append(pal)
+	active.pile_node = pal
 	var t: Dictionary = active.tpl
-	var noun := _plural(str(t.item), int(active.total))
-	var w := _walker()
-	var holding := w != null and w.carrying != null
-	Events.objective_changed.emit("%s: %d / %d %s %s" % [t.giver.get_slice(" ", 0), active.count, active.total, noun,
-		"(walk into the ring to put it down)" if holding else "(walk into one to pick it up)"], "box")
-	Events.nav_target_changed.emit(active.target if holding else _nearest_item())
+	for i in active.total:
+		var it := ErrandProps.item(str(t.get("item", "box")), str(t.get("fill", "")))
+		pal.add_child(it)
+		it.transform = _grid_slot(i, it.get_meta("size"), Vector2(0.6, 0.5), float(pal.get_meta("top")))
+		active.items.append(it)
+		active.pile.append(it)
 
-func _plural(item: String, n: int) -> String:
-	var names := {"box": "boxes", "parcel": "parcels", "sack": "sacks", "crate": "crates", "bucket": "buckets",
-		"suitcase": "suitcases", "hay": "hay bales", "toolbox": "toolboxes"}
-	return names.get(item, item + "s") if n != 1 else item
+## Local transform of slot i in a grid laid over a rectangle (half extents hx, hz), stacking layers.
+func _grid_slot(i: int, size: Vector3, half: Vector2, base_y: float, z_from_front := false) -> Transform3D:
+	var cols := maxi(1, int(floor(half.x * 2.0 / (size.x + 0.04))))
+	var rows := maxi(1, int(floor(half.y * 2.0 / (size.z + 0.04))))
+	var per := cols * rows
+	var layer := int(i / per)
+	var k := i % per
+	var c := k % cols
+	var r := int(k / cols)
+	var x := -half.x + (c + 0.5) * (half.x * 2.0 / cols)
+	var z := -half.y + (r + 0.5) * (half.y * 2.0 / rows)
+	if not z_from_front:
+		z = -z
+	var jitter := Basis(Vector3.UP, (randf() - 0.5) * 0.12)
+	return Transform3D(jitter, Vector3(x, base_y + layer * (size.y + 0.01), z))
 
-func _nearest_item() -> Variant:
-	var w := _walker()
-	var best: Variant = null
-	var bd := INF
-	for it in active.items:
-		if is_instance_valid(it) and it.get_meta("loose", true):
-			var d: float = GP.flat_dist(it.global_position, w.global_position) if w else 0.0
+func _drop_ring(at: Vector3, icon := "") -> Node3D:
+	var r := Markers.ring(1.5, COL_DROP, icon, false)
+	add_child(r)
+	r.global_position = at + Vector3.UP * 0.04
+	active.props.append(r)
+	return r
+
+func _setup_vehicle() -> void:
+	var t: Dictionary = active.tpl
+	var gp: Vector3 = active.giver_pos
+	var side: Vector3 = active.side
+	var along: Vector3 = active.along
+	var road: Vector3 = active.road
+	var vid: String = str(t.get("vehicle", "truck_021"))
+	var root := Node3D.new()
+	add_child(root)
+	var vm := VehicleModel.new()
+	root.add_child(vm)
+	vm.setup(vid)
+	var half: float = vm.size.z * 0.5
+	var lane := clampf(float(active.curb) - 1.2 - vm.size.x * 0.5, 1.6, 2.6)
+	# try both directions along the road; the truck's tail faces the giver, the pile is past the giver
+	var dirn := 1.0
+	var center := Vector3.ZERO
+	for s in [1.0, -1.0]:
+		center = road + side * lane + along * s * (half + 0.8)
+		center.y = gp.y
+		if _is_free(center, Vector3(vm.size.x * 0.5, 0.8, half), atan2(-along.x * s, -along.z * s)):
+			dirn = s
+			break
+	center = road + side * lane + along * dirn * (half + 0.8)
+	center.y = gp.y
+	var fwd := along * dirn
+	root.global_position = center
+	root.rotation.y = atan2(-fwd.x, -fwd.z)
+	var body := StaticBody3D.new()
+	body.collision_layer = GP.LAYER_WORLD
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(vm.size.x * 0.9, vm.size.y, vm.size.z * 0.92)
+	cs.shape = bx
+	cs.position = Vector3(0, vm.size.y * 0.5, 0)
+	body.add_child(cs)
+	root.add_child(body)
+	active.vehicle = root
+	active.vehicle_model = vm
+	active.vehicle_body = body
+	active.bed = BEDS.get(vid, {})
+	var rear := center - fwd * half
+	var drop := rear - fwd * 1.0 + side * 0.2
+	drop.y = gp.y
+	active.drop = drop
+	_drop_ring(drop, "")
+	# pile on the pavement, on the far side of the giver from the truck
+	var pile_pos := _first_free([gp - fwd * 3.2, gp - fwd * 4.2 + side * 0.4, gp + active.into * 1.6, gp - fwd * 2.2],
+		Vector3(0.7, 0.6, 0.6), atan2(-fwd.x, -fwd.z))
+	_make_pile(_ground(pile_pos, gp.y), atan2(-fwd.x, -fwd.z))
+	active.props.append(root)
+	var trips := ceili(float(active.total) / float(_cap()))
+	active.par = 14.0 + trips * (2.0 * GP.flat_dist(pile_pos, drop) / 3.0 + 2.5)
+
+func _setup_stock() -> void:
+	var gp: Vector3 = active.giver_pos
+	var into: Vector3 = active.into
+	var along: Vector3 = active.along
+	var yaw := atan2(-into.x, -into.z)
+	var door := _first_free([gp + into * 1.6 + along * 1.4, gp + into * 1.0 + along * 1.6, gp - along * 1.8, gp + along * 2.4],
+		Vector3(0.7, 0.6, 0.6), yaw)
+	door.y = gp.y
+	var pal := ErrandProps.pallet()
+	add_child(pal)
+	pal.global_position = door
+	pal.rotation.y = yaw
+	active.props.append(pal)
+	active.dest = pal
+	active.drop = door
+	var ring := _drop_ring(door, "")
+	ring.scale = Vector3.ONE * 1.15
+	var pile_pos := _first_free([gp - along * 4.0, gp - along * 4.0 - into * 0.8, gp + along * 5.0, gp - into * 1.2 - along * 2.5],
+		Vector3(0.7, 0.6, 0.6), yaw)
+	_make_pile(_ground(pile_pos, gp.y), yaw)
+	var trips := ceili(float(active.total) / float(_cap()))
+	active.par = 14.0 + trips * (2.0 * GP.flat_dist(pile_pos, door) / 3.0 + 2.5)
+
+func _setup_roundup() -> void:
+	var gp: Vector3 = active.giver_pos
+	var into: Vector3 = active.into
+	var along: Vector3 = active.along
+	var yaw := atan2(-into.x, -into.z) + PI       # opening (+Z) faces the pavement
+	var c := _first_free([gp + into * 3.2 + along * 3.0, gp + into * 3.2 - along * 3.0, gp + along * 4.0, gp - along * 4.0,
+		gp + into * 4.5], Vector3(1.7, 0.5, 1.7), yaw)
+	c.y = gp.y
+	var pen := ErrandProps.pen()
+	add_child(pen)
+	pen.global_position = c
+	pen.rotation.y = yaw
+	active.props.append(pen)
+	active.pen = pen
+	active.drop = c
+	active.animals = []
+	var kind: String = str(active.tpl.get("animal", "chicken"))
+	for i in active.total:
+		var a: float = 0.6 + float(i) * TAU / float(active.total)
+		var spot := c
+		for tries in 8:
+			var r := randf_range(5.0, 11.0)
+			var p := c + Vector3(cos(a), 0, sin(a)) * r
+			p.y = gp.y
+			if _is_free(p, Vector3(0.3, 0.3, 0.3)) and GP.flat_dist(p, active.road) > 3.5:
+				spot = p
+				break
+			a += 0.7
+		active.animals.append(_spawn_animal(kind, spot))
+	active.par = 20.0 + active.total * 11.0
+
+func _setup_deliver() -> bool:
+	var t: Dictionary = active.tpl
+	var gp: Vector3 = active.giver_pos
+	var cands: Array = main.town.get_spots(str(t.get("stops", "house")), t.district)
+	if cands.size() < 2:
+		cands = main.town.get_spots("house", t.district)
+	var stops := []
+	var at := gp
+	var want: int = active.total
+	for n in want:
+		var best: Variant = null
+		var bd := INF
+		for s in cands:
+			var p: Vector3 = s.pos
+			var dg := GP.flat_dist(p, gp)
+			if dg < 16.0 or dg > 120.0:
+				continue
+			var near_other := false
+			for o in stops:
+				if GP.flat_dist(o.pos, p) < 14.0:
+					near_other = true
+			if near_other:
+				continue
+			var d := GP.flat_dist(p, at)
 			if d < bd:
 				bd = d
-				best = it.global_position
-	return best
+				best = s
+		if best == null:
+			break
+		stops.append({"pos": best.pos, "spot": best})
+		at = best.pos
+	if stops.size() < 2:
+		return false
+	active.total = stops.size()
+	active.stops = []
+	var route := 0.0
+	var prev := gp
+	for s in stops:
+		var p: Vector3 = s.pos
+		var road := GP.nearest_road(p)
+		var out := Vector3(road.x - p.x, 0, road.z - p.z)
+		out = out.normalized() if out.length() > 0.3 else Vector3.FORWARD
+		var mb_pos := p + out * 0.4 + Vector3(out.z, 0, -out.x) * 1.3
+		var mb := ErrandProps.mailbox()
+		add_child(mb)
+		mb.global_position = mb_pos
+		mb.rotation.y = atan2(out.x, out.z)            # door faces the street
+		var ring := Markers.ring(1.4, Markers.COL_CORAL, "", true)
+		add_child(ring)
+		ring.global_position = mb_pos + out * 0.9 + Vector3.UP * 0.04
+		active.props.append_array([mb, ring])
+		active.stops.append({"pos": ring.global_position, "box": mb, "ring": ring, "done": false})
+		route += GP.flat_dist(prev, mb_pos)
+		prev = mb_pos
+	active.par = 12.0 + route / 2.9 + active.total * 3.0
+	return true
 
-func _tick_errand() -> void:
+# ------------------------------------------------------------------ animals
+func _spawn_animal(kind: String, at: Vector3) -> Dictionary:
+	var body := CharacterBody3D.new()
+	body.collision_layer = 0
+	body.collision_mask = GP.LAYER_WORLD
+	var cs := CollisionShape3D.new()
+	var sh := SphereShape3D.new()
+	sh.radius = 0.22
+	cs.shape = sh
+	cs.position.y = 0.24
+	body.add_child(cs)
+	var vis := ErrandProps.animal(kind)
+	vis.scale = Vector3.ONE * 1.35        # a touch larger than life so they read from the follow camera
+	body.add_child(vis)
+	add_child(body)
+	body.global_position = at + Vector3.UP * 0.1
+	body.rotation.y = randf() * TAU
+	var speed: float = {"chicken": 3.7, "duckling": 3.3, "piglet": 3.5}.get(kind, 3.5)
+	var d := {"body": body, "vis": vis, "state": "free", "speed": speed, "kind": kind, "home": at, "goal": at,
+		"t": randf() * 2.0, "panic": 0.0, "hop": randf() * TAU}
+	active.items.append(body)
+	return d
+
+func _tick_animals(delta: float) -> void:
 	var w := _walker()
+	var me := w.global_position if w else GP.actor_pos(main.player)
+	var pen_c: Vector3 = active.drop
+	for a in active.animals:
+		var b: CharacterBody3D = a.body
+		if not is_instance_valid(b) or a.state == "held":
+			continue
+		a.t -= delta
+		a.hop += delta * (14.0 if a.panic > 0.0 else 7.0)
+		var want := Vector3.ZERO
+		var spd := 0.0
+		if a.state == "penned":
+			if a.t <= 0.0:
+				a.t = randf_range(1.0, 3.0)
+				var pen_basis: Basis = (active.pen as Node3D).global_transform.basis
+				a.goal = pen_c + pen_basis * Vector3(randf_range(-1.1, 1.1), 0, randf_range(-1.1, 0.6))
+			want = Vector3(a.goal.x - b.global_position.x, 0, a.goal.z - b.global_position.z)
+			spd = 0.7 if want.length() > 0.15 else 0.0
+		else:
+			var away := Vector3(b.global_position.x - me.x, 0, b.global_position.z - me.z)
+			var dist := away.length()
+			if dist < 4.2 and w != null:
+				a.panic = 1.2
+			a.panic = maxf(0.0, a.panic - delta)
+			var leash := Vector3(a.home.x - b.global_position.x, 0, a.home.z - b.global_position.z)
+			if a.panic > 0.0 and dist > 0.01:
+				want = away.normalized()
+				# zig-zag, and don't run off forever: curve back toward home when far from it
+				want = want.rotated(Vector3.UP, sin(_t * 5.0 + a.hop * 0.1) * 0.6)
+				if leash.length() > 9.0:
+					want = (want + leash.normalized() * 1.4).normalized()
+				spd = a.speed
+			elif a.t <= 0.0:
+				a.t = randf_range(1.5, 4.0)
+				a.goal = a.home + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
+			if a.panic <= 0.0:
+				want = Vector3(a.goal.x - b.global_position.x, 0, a.goal.z - b.global_position.z)
+				spd = 1.0 if want.length() > 0.3 else 0.0
+		var v := want.normalized() * spd if want.length() > 0.01 else Vector3.ZERO
+		b.velocity.x = v.x
+		b.velocity.z = v.z
+		b.velocity.y = -6.0 if not b.is_on_floor() else -0.5
+		b.move_and_slide()
+		if v.length() > 0.2:
+			b.rotation.y = lerp_angle(b.rotation.y, atan2(-v.x, -v.z), 1.0 - exp(-10.0 * delta))
+		var body_n: Node3D = (a.vis as Node3D).get_node("Body")
+		var bounce := absf(sin(a.hop)) * (0.12 if spd > 2.0 else (0.05 if spd > 0.0 else 0.0))
+		body_n.position.y = bounce
+		body_n.rotation.z = sin(a.hop) * (0.18 if spd > 0.0 else 0.0)
+
+# ------------------------------------------------------------------ HUD text / arrow
+func _noun(n: int) -> String:
+	var t: Dictionary = active.tpl
+	var item: String = str(t.get("animal", t.get("item", "box")))
+	var names := {"box": "boxes", "parcel": "parcels", "sack": "sacks", "crate": "crates", "bucket": "buckets",
+		"suitcase": "suitcases", "hay": "hay bales", "toolbox": "toolboxes", "chicken": "hens", "duckling": "ducklings",
+		"piglet": "piglets", "letters": "mailboxes", "flowers": "bouquets", "lunch": "lunchboxes"}
+	return names.get(item, item + "s") if n != 1 else item
+
+func _announce(quiet := false) -> void:
+	if active.is_empty():
+		return
+	var t: Dictionary = active.tpl
+	var left := float(active.par) - (_t - float(active.t0))
+	var tip := "   tip %d:%02d" % [int(left) / 60, int(left) % 60] if left > 0.0 else ""
+	var text := "%s  %d / %d %s%s" % [str(t.get("title", t.giver)), active.count, active.total, _noun(active.total), tip]
+	if quiet:
+		Events.objective_tick.emit(text)
+	else:
+		Events.objective_changed.emit(text, _kind_icon())
+	Events.nav_target_changed.emit(goal_point())
+
+func _kind_icon() -> String:
+	match active.kind:
+		"roundup": return "wheat"
+		"deliver": return "quest-marker"
+		"van": return "package"
+		"load": return "package"
+	return "store-front"
+
+## Where the player should head next (also what the test walks to).
+func goal_point() -> Variant:
+	if active.is_empty() or active.done:
+		return null
+	var w := _walker()
+	var me := w.global_position if w else GP.actor_pos(main.player)
+	match active.kind:
+		"roundup":
+			if not _held.is_empty():
+				return active.drop
+			var best: Variant = null
+			var bd := INF
+			for a in active.animals:
+				if a.state == "free" and is_instance_valid(a.body):
+					var d := GP.flat_dist(a.body.global_position, me)
+					if d < bd:
+						bd = d
+						best = (a.body as Node3D).global_position
+			return best
+		"deliver":
+			var best: Variant = null
+			var bd := INF
+			for s in active.stops:
+				if not s.done:
+					var d := GP.flat_dist(s.pos, me)
+					if d < bd:
+						bd = d
+						best = s.pos
+			return best
+		_:
+			if not _held.is_empty():
+				return active.drop
+			for it in active.loose:
+				if is_instance_valid(it):
+					return (it as Node3D).global_position
+			if not active.pile.is_empty():
+				return (active.pile_node as Node3D).global_position
+			return active.drop
+
+func _make_arrow() -> Node3D:
+	var root := Node3D.new()
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.32
+	cm.bottom_radius = 0.0
+	cm.height = 0.5
+	cm.radial_segments = 4
+	mi.mesh = cm
+	var mat := GP.mat(Color("#ffc145"), true)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	var mo := MeshInstance3D.new()
+	var co := CylinderMesh.new()
+	co.top_radius = 0.42
+	co.bottom_radius = 0.0
+	co.height = 0.64
+	co.radial_segments = 4
+	mo.mesh = co
+	var om := GP.mat(Color("#2d3142"), true)
+	om.cull_mode = BaseMaterial3D.CULL_FRONT
+	mo.material_override = om
+	mo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mo.position.y = 0.05
+	root.add_child(mo)
+	return root
+
+func _update_arrow() -> void:
+	var g: Variant = goal_point() if not active.is_empty() and active.kind != "deliver" else null
+	if g == null or _walker() == null:
+		_arrow.visible = false
+		return
+	_arrow.visible = true
+	var h := 1.5
+	if active.kind == "roundup" and _held.is_empty():
+		h = 1.1
+	elif _held.is_empty() and not active.pile.is_empty() and active.loose.is_empty():
+		h = 1.0 + float(ceili(active.pile.size() / 4.0)) * 0.45
+	_arrow.global_position = (g as Vector3) + Vector3.UP * (h + sin(_t * 4.0) * 0.15)
+	_arrow.rotation.y = _t * 2.0
+
+# ------------------------------------------------------------------ the giver talks
+func _say(text: String, secs := 2.4) -> void:
+	var npc: Node3D = active.get("giver")
+	if npc == null or not is_instance_valid(npc):
+		return
+	var old: Node = npc.get_node_or_null("Say")
+	if old:
+		old.free()
+	var l := Label3D.new()
+	l.name = "Say"
+	l.text = text
+	l.font_size = 72
+	l.outline_size = 22
+	l.pixel_size = 0.006
+	l.modulate = Color("#fffaf0")
+	l.outline_modulate = Color("#2d3142")
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.width = 420
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.position = Vector3(0, 2.35, 0)
+	npc.add_child(l)
+	l.scale = Vector3.ONE * 0.3
+	var tw := l.create_tween()
+	tw.tween_property(l, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(secs)
+	tw.tween_property(l, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(l.queue_free)
+
+func _progress_line() -> void:
+	var lines: Array = active.tpl.get("lines", [])
+	if lines.is_empty():
+		return
+	var n: int = active.count
+	var total: int = active.total
+	if n == total:
+		return
+	if n == total - 1:
+		_say("Last one!")
+	elif n == 1 or n * 2 == total or n * 2 == total + 1 or randf() < 0.3:
+		_say(str(lines[int(active.line_i) % lines.size()]))
+		active.line_i += 1
+
+# ------------------------------------------------------------------ the errand loop
+func _cap() -> int:
+	var t: Dictionary = active.tpl
+	match str(t.get("item", "box")):
+		"parcel": return 3
+		"box", "suitcase", "bucket": return 2
+	return 1
+
+func _tick_errand(delta: float) -> void:
 	var me := GP.actor_pos(main.player)
-	if GP.flat_dist(me, active.giver_pos) > GIVE_UP_RANGE:
+	if not active.done and GP.flat_dist(me, active.giver_pos) > GIVE_UP_RANGE:
 		Events.toast.emit("%s will finish up another day." % active.tpl.giver.get_slice(" ", 0), "retry")
 		_end(false)
 		return
+	active.say_t = float(active.say_t) - delta
+	if int(_t * 2.0) != int((_t - delta) * 2.0):
+		_announce(true)      # par countdown
+	if active.done:
+		return
+	var w := _walker()
 	if w == null:
 		return
-	if w.carrying == null:
-		for it in active.items:
-			if is_instance_valid(it) and it.get_meta("loose", true) and GP.flat_dist(it.global_position, w.global_position) < PICK_RANGE:
-				it.set_meta("loose", false)
-				w.hold(it)
-				GP.sfx("pickup", w.global_position, -6.0)
+	match active.kind:
+		"roundup": _tick_roundup(w)
+		"deliver": _tick_deliver(w)
+		_: _tick_carry(w)
+
+func _tick_carry(w: PlayerWalker) -> void:
+	var cap := _cap()
+	# grab: loose ones first (dropped when you hopped in the car), then off the pallet
+	if _held.size() < cap:
+		for it in active.loose.duplicate():
+			if is_instance_valid(it) and GP.flat_dist(it.global_position, w.global_position) < LOOSE_RANGE:
+				active.loose.erase(it)
+				_hold(w, it)
+				if _held.size() >= cap:
+					break
+		if _held.size() < cap and not active.pile.is_empty() and GP.flat_dist((active.pile_node as Node3D).global_position, w.global_position) < PILE_RANGE:
+			while _held.size() < cap and not active.pile.is_empty():
+				_hold(w, active.pile.pop_back())
+			if active.count == 0 and _held.size() > 0:
+				_say("That's it!", 1.5)
+	if not _held.is_empty() and GP.flat_dist(w.global_position, active.drop) < DROP_RANGE:
+		var items := _release_all(w)
+		for i in items.size():
+			_place(items[i], i * 0.14)
+
+func _hold(w: PlayerWalker, it: Node3D) -> void:
+	var stack_y := 0.0
+	for h in _held:
+		stack_y += float((h.get_meta("size", Vector3(0.4, 0.4, 0.4)) as Vector3).y) + 0.01
+	if _held.is_empty():
+		w.hold(it)
+		it.position = Vector3(0, 0.84, -0.42)
+	else:
+		if it.get_parent():
+			it.get_parent().remove_child(it)
+		w.add_child(it)
+		it.position = Vector3(0, 0.84 + stack_y, -0.42)
+		it.rotation = Vector3(0, (randf() - 0.5) * 0.3, 0)
+	_held.append(it)
+	w.carry_slow = 0.72 if it.get_meta("heavy", false) else 0.9
+	it.scale = Vector3.ONE * 1.2
+	it.create_tween().tween_property(it, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	GP.sfx("pop", w.global_position, -8.0, randf_range(0.9, 1.15))
+	GP.haptic(12, 0.2)
+	_announce()
+
+## Take everything out of our arms; returns the nodes (now parented to this node, same place).
+func _release_all(w: PlayerWalker) -> Array:
+	var out := []
+	for i in _held.size():
+		var it: Node3D = _held[i]
+		if not is_instance_valid(it):
+			continue
+		var gx := it.global_transform
+		if i == 0 and w.carrying == it:
+			w.drop()
+		if it.get_parent():
+			it.get_parent().remove_child(it)
+		add_child(it)
+		it.global_transform = gx
+		out.append(it)
+	_held.clear()
+	if is_instance_valid(w):
+		w.carrying = null
+		w.carry_slow = 1.0
+	return out
+
+## Fly an item from where it is into its next spot (truck bed, van doors or doorway pallet).
+func _place(it: Node3D, delay: float) -> void:
+	var slot := active.placed as int
+	active.placed = slot + 1
+	var size: Vector3 = it.get_meta("size", Vector3(0.4, 0.4, 0.4))
+	var parent: Node3D
+	var local: Transform3D
+	var vanish := false
+	match active.kind:
+		"load":
+			parent = active.vehicle
+			var bed: Dictionary = active.bed
+			if bed.is_empty():
+				bed = {"y": 1.0, "z0": 0.0, "z1": 2.0, "hw": 0.8}
+			var hz := (float(bed.z1) - float(bed.z0)) * 0.5
+			local = _grid_slot(slot, size, Vector2(float(bed.hw), hz), float(bed.y), true)
+			local.origin.z += float(bed.z0) + hz
+		"van":
+			parent = active.vehicle
+			var vm: VehicleModel = active.vehicle_model
+			local = Transform3D(Basis(), Vector3(randf_range(-0.3, 0.3), 0.75, vm.size.z * 0.5 - 0.5))
+			vanish = true
+		_:
+			parent = active.dest
+			local = _grid_slot(slot, size, Vector2(0.6, 0.5), 0.13)
+	var from := it.global_transform.orthonormalized()
+	if it.get_parent():
+		it.get_parent().remove_child(it)
+	parent.add_child(it)
+	it.global_transform = from
+	it.scale = Vector3.ONE
+	var start_local := it.transform.orthonormalized()
+	var start_q := start_local.basis.get_rotation_quaternion()
+	var end_q := local.basis.orthonormalized().get_rotation_quaternion()
+	var peak := 0.9 + size.y
+	var tw := it.create_tween()
+	if delay > 0.0:
+		tw.tween_interval(delay)
+	tw.tween_method(func(k: float) -> void:
+		if not is_instance_valid(it):
+			return
+		var o := start_local.origin.lerp(local.origin, k)
+		o.y += sin(k * PI) * peak
+		it.transform = Transform3D(Basis(start_q.slerp(end_q, k)), o), 0.0, 1.0, 0.38).set_trans(Tween.TRANS_SINE)
+	if vanish:
+		tw.tween_property(it, "scale", Vector3.ONE * 0.05, 0.12)
+		tw.tween_callback(func() -> void:
+			it.visible = false
+			_van_bump())
+	else:
+		tw.tween_property(it, "scale", Vector3(1.15, 0.8, 1.15), 0.06)
+		tw.tween_property(it, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func() -> void:
+		if not is_instance_valid(it) or active.is_empty():
+			return
+		VehicleFX.poof(self, it.global_position + Vector3.UP * 0.1, Color(0.95, 0.9, 0.8, 0.8), 0.4, 6)
+		GP.sfx("jump_land_01", it.global_position, -14.0, randf_range(1.2, 1.5))
+		GP.haptic(18, 0.3)
+		active.count += 1
+		_progress_line()
+		_announce()
+		if active.count >= active.total:
+			_complete())
+
+func _van_bump() -> void:
+	var vm: Node3D = active.get("vehicle_model")
+	if vm == null or not is_instance_valid(vm):
+		return
+	var tw := vm.create_tween()
+	tw.tween_property(vm, "position:y", -0.06, 0.06)
+	tw.tween_property(vm, "position:y", 0.0, 0.25).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+func _tick_roundup(w: PlayerWalker) -> void:
+	if _held.is_empty():
+		for a in active.animals:
+			if a.state == "free" and is_instance_valid(a.body) and GP.flat_dist(a.body.global_position, w.global_position) < CATCH_RANGE:
+				a.state = "held"
+				var b: CharacterBody3D = a.body
+				b.set_physics_process(false)
+				w.hold(b)
+				b.position = Vector3(0, 0.55, -0.4)
+				b.rotation = Vector3.ZERO
+				_held.append(b)
+				w.carry_slow = 0.85
+				(a.vis as Node3D).get_node("Body").position.y = 0.0
+				GP.sfx("pop", w.global_position, -6.0, 1.3)
+				GP.haptic(25, 0.4)
+				_say(["Gotcha!", "Got one!", "Nice catch!"][randi() % 3], 1.4)
 				_announce()
 				break
-	elif GP.flat_dist(w.global_position, active.target) < DROP_RANGE:
-		var it: Node3D = w.drop()
-		if it.get_parent() == null:
-			add_child(it)
-		var k: int = active.stack
-		it.global_position = active.target + Vector3((k % 2) * 0.55 - 0.27, 0.0 + floor(k / 4.0) * 0.5, (int(k / 2.0) % 2) * 0.55 - 0.27)
-		it.set_meta("loose", false)
-		it.set_meta("placed", true)
-		active.stack += 1
-		active.count += 1
-		UIKit.play("tap")
-		GP.haptic(20, 0.3)
-		if active.count >= active.total:
-			_complete()
-		else:
-			_announce()
+	elif GP.flat_dist(w.global_position, active.drop) < 2.3:
+		var items := _release_all(w)
+		for b in items:
+			var a := _animal_for(b)
+			if a.is_empty():
+				continue
+			a.state = "penned"
+			a.t = 0.6
+			var pen_basis: Basis = (active.pen as Node3D).global_transform.basis
+			var land: Vector3 = (active.drop as Vector3) + pen_basis * Vector3(randf_range(-0.9, 0.9), 0, randf_range(-0.9, 0.2))
+			var from: Vector3 = (b as Node3D).global_position
+			var tw: Tween = b.create_tween()
+			tw.tween_method(func(k: float) -> void:
+				if is_instance_valid(b):
+					var p := from.lerp(land, k)
+					p.y += sin(k * PI) * 1.0
+					(b as Node3D).global_position = p, 0.0, 1.0, 0.4)
+			tw.tween_callback(func() -> void:
+				if not is_instance_valid(b) or active.is_empty():
+					return
+				b.set_physics_process(true)
+				VehicleFX.poof(self, land + Vector3.UP * 0.2, Color(1.0, 0.92, 0.6, 0.85), 0.5, 8)
+				GP.sfx("pop", land, -6.0, 0.9)
+				active.count += 1
+				_progress_line()
+				_announce()
+				if active.count >= active.total:
+					_complete())
 
-## Put a carried errand item down where you stand (getting back in the car with it).
+func _animal_for(b: Node) -> Dictionary:
+	for a in active.animals:
+		if a.body == b:
+			return a
+	return {}
+
+func _tick_deliver(w: PlayerWalker) -> void:
+	if _held.is_empty():
+		var bundle := ErrandProps.item(str(active.tpl.get("item", "letters")))
+		_hold(w, bundle)
+		w.carry_slow = 1.0
+		active.props.append(bundle)
+	for s in active.stops:
+		if s.done or GP.flat_dist(s.pos, w.global_position) > STOP_RANGE:
+			continue
+		s.done = true
+		var mb: Node3D = s.box
+		var piece := ErrandProps.item(str(active.tpl.get("item", "letters")))
+		add_child(piece)
+		piece.global_position = w.global_position + Vector3.UP * 1.0
+		piece.scale = Vector3.ONE * 0.7
+		var from := piece.global_position
+		var to := mb.global_position + Vector3.UP * 1.15
+		var tw := piece.create_tween()
+		tw.tween_method(func(k: float) -> void:
+			if is_instance_valid(piece):
+				var p := from.lerp(to, k)
+				p.y += sin(k * PI) * 0.8
+				piece.global_position = p, 0.0, 1.0, 0.35)
+		tw.tween_property(piece, "scale", Vector3.ONE * 0.05, 0.1)
+		tw.tween_callback(piece.queue_free)
+		var flag: Node3D = mb.get_node("Flag")
+		var ft := flag.create_tween()
+		ft.tween_interval(0.4)
+		ft.tween_property(flag, "rotation:x", 0.15, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var ring: Node3D = s.ring
+		var rt := ring.create_tween()
+		rt.tween_property(ring, "scale", Vector3.ONE * 0.01, 0.3)
+		rt.tween_callback(ring.queue_free)
+		get_tree().create_timer(0.45).timeout.connect(func() -> void:
+			if active.is_empty():
+				return
+			VehicleFX.sparkle(self, to + Vector3.UP * 0.4, Color(1.0, 0.85, 0.4), 14)
+			GP.sfx("pop", to, -4.0, 1.2)
+			GP.haptic(20, 0.3)
+			active.count += 1
+			_announce()
+			if active.count >= active.total:
+				_complete())
+		break
+
+## Put whatever we're holding down where we stand (getting back in the car). Animals scamper off;
+## items stay on the ground and can be picked up again; a post bundle just goes in your pocket.
 func drop_here() -> void:
 	var w := _walker()
-	if w == null or w.carrying == null:
+	if w == null or _held.is_empty():
 		return
-	var it: Node3D = w.drop()
-	if it.get_parent() == null:
-		add_child(it)
-	it.global_position = Vector3(w.global_position.x, w.global_position.y, w.global_position.z)
-	it.set_meta("loose", true)
+	var items := _release_all(w)
+	for it in items:
+		if active.is_empty():
+			it.queue_free()
+			continue
+		if active.kind == "deliver":
+			it.queue_free()
+			continue
+		if active.kind == "roundup":
+			var a := _animal_for(it)
+			if not a.is_empty():
+				a.state = "free"
+				a.panic = 2.0
+				(it as Node3D).global_position = w.global_position + w.forward() * 0.6
+				it.set_physics_process(true)
+			continue
+		(it as Node3D).global_position = w.global_position + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
+		(it as Node3D).global_position.y = w.global_position.y
+		active.loose.append(it)
 
+# ------------------------------------------------------------------ finishing
 func _complete() -> void:
+	if active.done:
+		return
+	active.done = true
 	var t: Dictionary = active.tpl
 	var c := _coins(t)
 	var x := _xp(t)
-	Game.add_coins(c)
-	Game.add_xp(x)
-	Game.add_stat("errands")
+	var took := _t - float(active.t0)
+	var tip := 0
+	if took <= float(active.par):
+		tip = int(round(c * 0.5 / 5.0) * 5)
+	Events.nav_target_changed.emit(null)
+	Events.objective_changed.emit("", "")
 	var npc: Node3D = active.giver
 	if is_instance_valid(npc):
 		_face(npc, GP.actor_pos(main.player))
 		if npc.has_method("cheer"):
 			npc.cheer()
-	Events.dialog.emit(t.giver, str(t.thanks) + "  (+%d coins, +%d XP)" % [c, x], ["You're welcome!"], func(_i): pass)
-	Events.toast.emit("Errand done! +%d coins" % c, "coin")
-	UIKit.play("confirm")
-	_end(true)
+	_say("Thank you!!", 3.0)
+	var hold_for := 1.2
+	match active.kind:
+		"load", "van":
+			hold_for = _drive_off()
+		"stock":
+			_carry_in()
+			hold_for = 1.6
+		"roundup":
+			_happy_animals()
+		"deliver":
+			if is_instance_valid(npc):
+				npc.global_position = GP.actor_pos(main.player) + Vector3(1.5, 0, 1.0)   # catches up to say thanks
+				_face(npc, GP.actor_pos(main.player))
+	UIKit.play("fanfare")
+	get_tree().create_timer(hold_for).timeout.connect(func() -> void:
+		var cam := get_viewport().get_camera_3d()
+		if cam and is_instance_valid(npc) and not cam.is_position_behind(npc.global_position):
+			Events.coin_burst.emit(cam.unproject_position(npc.global_position + Vector3.UP * 1.6), c + tip)
+		Game.add_coins(c + tip)
+		Game.add_xp(x)
+		Game.add_stat("errands")
+		var pay := "+%d coins, +%d XP" % [c, x]
+		if tip > 0:
+			pay += "\nSpeedy tip: +%d coins!" % tip
+		Events.dialog.emit(t.giver, str(t.thanks) + "\n" + pay, ["You're welcome!"], func(_i): pass)
+		_end(true))
+
+## Tailgate up, horn, and away it goes down the road with your work on the back.
+func _drive_off() -> float:
+	var root: Node3D = active.vehicle
+	if root == null or not is_instance_valid(root):
+		return 1.0
+	GP.sfx("trunk_close", root.global_position, -2.0)
+	var body: Node = active.get("vehicle_body")
+	if body and is_instance_valid(body):
+		body.queue_free()
+	var fwd := -root.global_transform.basis.z
+	var start := root.global_position
+	var tw := root.create_tween()
+	tw.tween_interval(1.0)
+	tw.tween_callback(func() -> void:
+		GP.sfx("car_horn_double", root.global_position, -2.0)
+		var vm: Node3D = active.get("vehicle_model") if not active.is_empty() else null
+		if vm and is_instance_valid(vm):
+			var b := vm.create_tween()
+			b.tween_property(vm, "rotation:x", 0.035, 0.25)
+			b.tween_property(vm, "rotation:x", 0.0, 0.5))
+	tw.tween_method(func(k: float) -> void:
+		if is_instance_valid(root):
+			root.global_position = start + fwd * (k * k * 70.0), 0.0, 1.0, 5.0)
+	tw.tween_callback(root.hide)
+	if main.cam and main.cam.has_method("focus_on"):
+		main.cam.focus_on(root, 3.6, 15.0, 32.0)
+	return 2.2
+
+## The stack by the door goes inside, one piece at a time.
+func _carry_in() -> void:
+	var pal: Node3D = active.dest
+	var door: Vector3 = (active.giver_pos as Vector3) + (active.into as Vector3) * 5.0
+	var kids := []
+	for c in pal.get_children():
+		if c.has_meta("size"):
+			kids.append(c)
+	kids.reverse()
+	for i in kids.size():
+		var it: Node3D = kids[i]
+		var tw := it.create_tween()
+		tw.tween_interval(0.5 + i * 0.12)
+		tw.tween_property(it, "global_position", door + Vector3.UP * 0.5, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(it, "scale", Vector3.ONE * 0.05, 0.45)
+		tw.tween_callback(it.hide)
+	VehicleFX.sparkle(self, pal.global_position + Vector3.UP * 1.0, Color(1.0, 0.85, 0.35), 24)
+
+func _happy_animals() -> void:
+	for a in active.animals:
+		if not is_instance_valid(a.body):
+			continue
+		var b: Node3D = a.body
+		var tw := b.create_tween()
+		for k in 3:
+			tw.tween_property(b, "position:y", b.position.y + 0.35, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(b, "position:y", b.position.y, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	VehicleFX.sparkle(self, (active.drop as Vector3) + Vector3.UP * 1.0, Color(1.0, 0.55, 0.65), 28)
 
 func _end(done: bool) -> void:
 	var t: Dictionary = active.tpl
 	cooldown[t.id] = COOLDOWN if done else 60.0
 	var w := _walker()
-	if w and w.carrying:
-		var it: Node3D = w.drop()
-		it.queue_free()
-	var junk: Array = active.props + active.items
+	if w and not _held.is_empty():
+		for it in _release_all(w):
+			it.queue_free()
+	_held.clear()
+	var junk: Array = active.props + active.items + active.loose
 	active = {}
+	_arrow.visible = false
 	Events.objective_changed.emit("", "")
 	Events.nav_target_changed.emit(null)
 	for n in junk:
 		if is_instance_valid(n):
 			var tw: Tween = n.create_tween()
-			tw.tween_interval(4.0)
+			tw.tween_interval(5.0 if done else 1.0)
 			tw.tween_property(n, "scale", Vector3.ONE * 0.01, 0.4)
 			tw.tween_callback(n.queue_free)
-
-# ------------------------------------------------------------------ props
-func _parked_truck(road: Vector3, along: Vector3, small: bool) -> Node3D:
-	var root := Node3D.new()
-	add_child(root)
-	var pick := ""
-	for m in VehicleDB.ready_traffic_models():
-		var e := VehicleDB.model_entry(m)
-		var z: float = e.size.z
-		if (small and z < 4.6) or (not small and z >= 4.6):
-			pick = m
-			break
-	var vm := VehicleModel.new()
-	root.add_child(vm)
-	vm.setup(pick)
-	var side := Vector3(along.z, 0, -along.x)
-	# kerb-side lane, pointing along the road
-	root.global_position = road + side * 2.4
-	root.rotation.y = atan2(-along.x, -along.z) + PI
-	root.set_meta("half_len", vm.size.z * 0.5)
-	var body := StaticBody3D.new()
-	body.collision_layer = GP.LAYER_WORLD
-	var cs := CollisionShape3D.new()
-	var bx := BoxShape3D.new()
-	bx.size = Vector3(vm.size.x * 0.9, vm.size.y, vm.size.z * 0.9)
-	cs.shape = bx
-	cs.position = Vector3(0, vm.size.y * 0.5, 0)
-	body.add_child(cs)
-	root.add_child(body)
-	return root
-
-func _door_mat(p: Vector3) -> Node3D:
-	var mi := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(1.6, 1.0)
-	mi.mesh = pm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("#ff6f59")
-	mi.material_override = m
-	add_child(mi)
-	mi.global_position = p + Vector3.UP * 0.03
-	return mi
-
-func _ring() -> Node3D:
-	var mi := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = DROP_RANGE - 0.35
-	tm.outer_radius = DROP_RANGE
-	tm.rings = 32
-	mi.mesh = tm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("#3aa6a0")
-	m.emission_enabled = true
-	m.emission = Color("#3aa6a0")
-	m.emission_energy_multiplier = 0.6
-	mi.material_override = m
-	mi.scale = Vector3(1, 0.15, 1)
-	return mi
-
-static func _mat(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 0.8
-	return m
-
-## Simple carryable item meshes.
-func _make_item(kind: String) -> Node3D:
-	var root := Node3D.new()
-	root.set_meta("loose", true)
-	var mi := MeshInstance3D.new()
-	root.add_child(mi)
-	match kind:
-		"sack", "bucket", "hay":
-			var cm := CylinderMesh.new()
-			match kind:
-				"sack": cm.top_radius = 0.2; cm.bottom_radius = 0.26; cm.height = 0.55; mi.material_override = _mat(Color("#e9dcc2"))
-				"bucket": cm.top_radius = 0.2; cm.bottom_radius = 0.16; cm.height = 0.34; mi.material_override = _mat(Color("#4d96ff"))
-				"hay": cm.top_radius = 0.3; cm.bottom_radius = 0.3; cm.height = 0.6; mi.material_override = _mat(Color("#e8c15a")); mi.rotation.z = PI / 2
-			mi.mesh = cm
-			mi.position.y = cm.height * 0.5 if kind != "hay" else 0.3
-		_:
-			var bm := BoxMesh.new()
-			match kind:
-				"crate": bm.size = Vector3(0.55, 0.45, 0.45); mi.material_override = _mat(Color("#b07a45"))
-				"parcel": bm.size = Vector3(0.45, 0.3, 0.35); mi.material_override = _mat(Color("#d8a96a"))
-				"suitcase": bm.size = Vector3(0.6, 0.42, 0.22); mi.material_override = _mat([Color("#ff6f59"), Color("#6c63ff"), Color("#3aa6a0")][randi() % 3])
-				"toolbox": bm.size = Vector3(0.55, 0.28, 0.25); mi.material_override = _mat(Color("#e63946"))
-				_: bm.size = Vector3(0.5, 0.4, 0.4); mi.material_override = _mat(Color("#c99a5b"))
-			mi.mesh = bm
-			mi.position.y = bm.size.y * 0.5
-	return root

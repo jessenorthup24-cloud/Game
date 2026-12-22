@@ -266,6 +266,4 @@ func _on_restored(id: String) -> void:
 			tw.tween_property(mk, "scale", Vector3.ONE * 0.01, 0.3)
 			tw.tween_callback(mk.queue_free)
 		_sites[id].node = null
-		var pos: Vector3 = _sites[id].pos
-		get_tree().create_timer(0.3).timeout.connect(func(): Events.camera_focus.emit(pos, 4.0))
-		VehicleFX.sparkle(self, pos + Vector3.UP * 4.0, Color(1.0, 0.9, 0.4), 50)
+		# camera, smoke and sparkles are the town's restore cinematic (Town._restore_animation)

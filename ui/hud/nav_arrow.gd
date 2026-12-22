@@ -34,8 +34,11 @@ func _draw() -> void:
 	var sp := cam.unproject_position(tpos)
 	var dist := 0.0
 	if player and is_instance_valid(player):
-		dist = Vector2(player.global_position.x - target.x, player.global_position.z - target.z).length()
+		var me := GP.actor_pos(player)       # the walker when on foot
+		dist = Vector2(me.x - target.x, me.z - target.z).length()
 	if not behind and safe.has_point(sp):
+		if GP.on_foot and dist < 9.0:
+			return          # close by on foot: the bobbing marker in the world says it already
 		# on-screen bobbing pin
 		var bob := sin(_t * 3.2) * 8.0
 		var p := sp + Vector2(0, -34 + bob)

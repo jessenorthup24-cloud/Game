@@ -136,7 +136,7 @@ func get_restoration_sites() -> Array:
 	var out := []
 	for id in L.SITES:
 		var s: Dictionary = sites[id]
-		out.append({"id": id, "district": s.district, "pos": s.pos, "title": s.title, "yaw": s.yaw, "radius": s.radius})
+		out.append({"id": id, "district": s.district, "pos": s.pos, "title": s.title, "yaw": s.yaw, "radius": s.radius, "footprint": s.get("footprint", Vector2(12, 12))})
 	return out
 
 func set_restored(id: String, restored: bool, animate := false) -> void:
@@ -524,24 +524,116 @@ func _build_sites() -> void:
 		if f:
 			f.store_string(JSON.stringify(json, " "))
 
+## The restore moment, timed with the camera (UIKit.restore_project flies it over here first):
+##   0.0-1.3 s  camera glides over; you get a good look at the run-down "before"
+##   1.3-2.4 s  it starts to rumble: shakes, puffs of dust, workers' clatter
+##   2.4 s      a big cloud of smoke swallows the lot, and the old one is swapped out inside it
+##   2.9 s      the new building pops up out of the smoke, sparkles and confetti
+const RESTORE_LOOK := 1.3
+const RESTORE_RUMBLE := 1.1
 func _restore_animation(s: Dictionary, restored: bool) -> void:
 	var before: Node3D = s.before
 	var after: Node3D = s.after
 	var n: Node3D = s.node
-	_dust_puff(n.global_position, max(s.footprint.x, s.footprint.y))
-	var tw := create_tween()
-	if before.visible:
-		tw.tween_property(before, "scale", Vector3(1.05, 0.02, 1.05), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func():
+	var size: float = max(s.footprint.x, s.footprint.y)
+	var c := n.global_position
+	if not restored or not before.visible:
+		_dust_puff(c, size)
 		before.visible = not restored
-		before.scale = Vector3.ONE
-		_set_collision(before, not restored)
 		after.visible = restored
+		_set_collision(before, not restored)
 		_set_collision(after, restored)
-		after.scale = Vector3(0.05, 0.05, 0.05))
-	tw.tween_property(after, "scale", Vector3.ONE, 0.75).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	# second sparkle burst
-	tw.tween_callback(func(): _sparkles(n.global_position + Vector3(0, 3, 0), max(s.footprint.x, s.footprint.y)))
+		return
+	var tw := create_tween()
+	tw.tween_interval(RESTORE_LOOK)
+	# rumble: the old place shakes on its foundations while dust kicks up around it
+	var base_pos := before.position
+	tw.tween_callback(func() -> void:
+		GP.sfx("impact_wrench_01", c, -6.0)
+		for k in 3:
+			get_tree().create_timer(k * 0.33).timeout.connect(func() -> void:
+				_dust_puff(c + Vector3(randf_range(-0.4, 0.4) * size, 0, randf_range(-0.4, 0.4) * size), size * 0.35)
+				GP.sfx("body_hit_0%d" % (k + 1), c, -12.0, randf_range(1.2, 1.5)))
+	)
+	tw.tween_method(func(k: float) -> void:
+		if is_instance_valid(before):
+			var amp := 0.06 + 0.1 * k
+			before.position = base_pos + Vector3(sin(k * 90.0) * amp, absf(sin(k * 55.0)) * amp * 0.5, cos(k * 77.0) * amp)
+			before.rotation.z = sin(k * 70.0) * 0.012 * (1.0 + k)
+			before.scale = Vector3(1.0 + k * 0.03, 1.0 - k * 0.04, 1.0 + k * 0.03), 0.0, 1.0, RESTORE_RUMBLE)
+	# poof: one big cloud covering the whole lot
+	tw.tween_callback(func() -> void:
+		before.position = base_pos
+		before.rotation.z = 0.0
+		_smoke_cloud(c, size)
+		UIKit.play("whoosh")
+		Game.vibrate(80, 0.8))
+	tw.tween_interval(0.35)
+	# swap inside the smoke
+	tw.tween_callback(func() -> void:
+		before.visible = false
+		before.scale = Vector3.ONE
+		_set_collision(before, false)
+		after.visible = true
+		_set_collision(after, true)
+		after.scale = Vector3(0.6, 0.15, 0.6))
+	tw.tween_interval(0.15)
+	tw.tween_property(after, "scale", Vector3.ONE, 0.9).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_callback(func() -> void:
+		_sparkles(c + Vector3(0, 3, 0), size)
+		UIKit.play("restore")).set_delay(0.12)
+	tw.tween_callback(func() -> void: _sparkles(c + Vector3(0, 5, 0), size * 1.2))
+
+## A thick, lit cloud of smoke that hides the whole site for a moment.
+func _smoke_cloud(pos: Vector3, size: float) -> void:
+	var s := clampf(size / 10.0, 0.7, 3.0)
+	for layer in 2:
+		var p := CPUParticles3D.new()
+		p.one_shot = true
+		p.emitting = false
+		p.amount = 70 if layer == 0 else 40
+		p.lifetime = 2.0 if layer == 0 else 1.5
+		p.explosiveness = 0.95
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = Vector3(size * 0.5, 0.5 + layer * size * 0.25, size * 0.5)
+		p.direction = Vector3.UP
+		p.spread = 80.0
+		p.initial_velocity_min = 1.5 * s
+		p.initial_velocity_max = 4.5 * s
+		p.gravity = Vector3(0, 0.6, 0)
+		p.damping_min = 2.5
+		p.damping_max = 4.0
+		p.scale_amount_min = 2.6 * s
+		p.scale_amount_max = 5.0 * s
+		var curve := Curve.new()
+		curve.add_point(Vector2(0, 0.5))
+		curve.add_point(Vector2(0.2, 1.0))
+		curve.add_point(Vector2(0.7, 0.9))
+		curve.add_point(Vector2(1, 0))
+		p.scale_amount_curve = curve
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.5
+		mesh.height = 1.0
+		mesh.radial_segments = 10
+		mesh.rings = 5
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.97, 0.95, 0.92)
+		m.roughness = 1.0
+		m.emission_enabled = true          # soft and bright, not a grey blob
+		m.emission = Color(0.55, 0.53, 0.5)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		mesh.material = m
+		p.mesh = mesh
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.add_point(0.6, Color(0.97, 0.96, 0.94, 0.95))
+		g.set_color(g.get_point_count() - 1, Color(0.9, 0.9, 0.9, 0))
+		p.color_ramp = g
+		add_child(p)
+		p.global_position = pos + Vector3(0, 0.6 + layer * size * 0.2, 0)
+		p.emitting = true
+		get_tree().create_timer(3.5).timeout.connect(p.queue_free)
 
 func _dust_puff(pos: Vector3, size: float) -> void:
 	var p := CPUParticles3D.new()

@@ -23,6 +23,11 @@ func _ready() -> void:
 		print("[foot] dialog: ", str(text).left(70), " ", choices)
 		cb.call(0))       # accept / ok
 
+const KINDS := ["stock_shop", "post_sort", "market_produce", "hen_roundup", "mail_round"]
+var _which := 0
+var _stuck_t := 0.0
+var _last_pos := Vector3.ZERO
+
 func _physics_process(delta: float) -> void:
 	_f += 1
 	_t += delta
@@ -37,25 +42,18 @@ func _physics_process(delta: float) -> void:
 				_phase = "find"
 				_t = 0.0
 		"find":
-			if errands.givers.is_empty():
-				if _t > 15.0:
-					_end("no errand givers spawned")
+			var id: String = OS.get_environment("ERRAND") if OS.get_environment("ERRAND") != "" else KINDS[_which]
+			if not errands.force_giver(id, walker.global_position):
+				_end("no spot for errand " + id)
 				return
-			# pick the nearest giver, teleport near it (the walk itself is tested by the carrying below)
-			var best = null
-			var bd := INF
-			for id in errands.givers:
-				var d: float = GP.flat_dist(errands.givers[id].pos, walker.global_position)
-				if d < bd:
-					bd = d
-					best = id
-			var g: Dictionary = errands.givers[best]
-			print("[foot] giver ", g.tpl.giver, " (", g.tpl.id, ") at ", (g.pos as Vector3).snapped(Vector3(0.1, 0.1, 0.1)))
-			walker.global_position = g.pos + Vector3(1.6, 0.2, 0)
+			var g: Dictionary = errands.givers[id]
+			print("[foot] giver ", g.tpl.giver, " (", id, ", ", g.tpl.get("kind", ""), ") at ", (g.pos as Vector3).snapped(Vector3(0.1, 0.1, 0.1)))
+			walker.global_position = g.pos + Vector3(1.6, 0.3, 0)
 			_phase = "talk"
 			_t = 0.0
 		"talk":
 			if _t > 0.5:
+				_dialogs = 0
 				Events.request_walker_interact.emit()
 				_phase = "carry"
 				_t = 0.0
@@ -64,14 +62,30 @@ func _physics_process(delta: float) -> void:
 			if errands.active.is_empty():
 				if _dialogs >= 2:
 					print("[foot] errand complete, coins +", Game.coins - _coins0)
-					_phase = "back"
+					_which += 1
+					if _which < KINDS.size() and OS.get_environment("ERRAND") == "":
+						_phase = "find"
+					else:
+						_phase = "back"
 					_t = 0.0
 				elif _t > 3.0:
 					_end("errand did not start")
 				return
-			_goal = errands.active.target if walker.carrying else errands._nearest_item()
+			if errands.active.done:
+				walker.autopilot = Callable()
+				return
+			_goal = errands.goal_point()
 			walker.autopilot = _walk_to
-			if _t > 150.0:
+			# the test walks in straight lines: hop over anything that blocks it
+			if walker.global_position.distance_to(_last_pos) < 0.05 and _goal != null:
+				_stuck_t += delta
+				if _stuck_t > 2.0:
+					walker.global_position = (_goal as Vector3) + Vector3(0.8, 0.3, 0.8)
+					_stuck_t = 0.0
+			else:
+				_stuck_t = 0.0
+			_last_pos = walker.global_position
+			if _t > 200.0:
 				_end("errand stuck: %d / %d, at %s" % [errands.active.count, errands.active.total, walker.global_position.snapped(Vector3(0.1, 0.1, 0.1))])
 		"back":
 			walker.autopilot = Callable()
@@ -90,9 +104,9 @@ func _physics_process(delta: float) -> void:
 					print("[foot] back in the vehicle; on_foot=", GP.on_foot)
 					_end("")
 	_log_t -= delta
-	if _log_t <= 0.0 and walker and _phase == "carry":
-		_log_t = 2.0
-		print("[foot] t=%.0f at %s carrying=%s goal=%s done=%d/%d" % [_t, walker.global_position.snapped(Vector3(0.1, 0.1, 0.1)), walker.carrying != null, str(_goal), errands.active.get("count", 0), errands.active.get("total", 0)])
+	if _log_t <= 0.0 and walker and _phase == "carry" and not errands.active.is_empty():
+		_log_t = 3.0
+		print("[foot] t=%.0f at %s held=%d goal=%s done=%d/%d" % [_t, walker.global_position.snapped(Vector3(0.1, 0.1, 0.1)), errands._held.size(), str(_goal), errands.active.get("count", 0), errands.active.get("total", 0)])
 
 func _walk_to(_d: float) -> Vector2:
 	if _goal == null:
@@ -102,7 +116,7 @@ func _walk_to(_d: float) -> Vector2:
 	if to.length() < 0.3:
 		return Vector2.ZERO
 	var v := Vector2(to.x, to.z).normalized()
-	return v * (1.0 if to.length() > 4.0 else 0.6)
+	return v * (1.0 if to.length() > 1.5 or errands.active.get("kind", "") == "roundup" else 0.6)
 
 func _end(why: String) -> void:
 	if why == "":

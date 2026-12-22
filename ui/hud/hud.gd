@@ -420,7 +420,11 @@ func _connect() -> void:
 		if Game.tutorial_step == T_FINISH:
 			_tutorial_go(T_FIND)
 		toast("Job cancelled. No worries!", "retry"))
+	Events.camera_showcase.connect(func(_t: Variant, secs: float, _d: float, _p: float) -> void: _cine_hide(secs))
 	Events.objective_changed.connect(_on_objective)
+	Events.objective_tick.connect(func(text: String) -> void:
+		if _objective.visible and text != "":
+			_obj_label.text = text)
 	Events.nav_target_changed.connect(func(t: Variant) -> void:
 		_nav.target = t
 		_minimap.nav_target = t)
@@ -443,6 +447,18 @@ func _connect() -> void:
 	Events.coin_burst.connect(func(p: Vector2, _a: int) -> void: _last_burst_pos = p)
 	Events.speed_changed.connect(_on_speed)
 	Events.drive_distance.connect(_on_distance)
+
+## Cinematics (restores, the mansion): fade the buttons and panels away so the moment is all
+## you see; celebration banners and confetti stay.
+func _cine_hide(secs: float) -> void:
+	for c in root.get_children():
+		if c == _moment_layer or c == _confetti or not (c is CanvasItem):
+			continue
+		var ci := c as CanvasItem
+		var t := ci.create_tween()
+		t.tween_property(ci, "modulate:a", 0.0, 0.3)
+		t.tween_interval(maxf(secs - 0.9, 0.5))
+		t.tween_property(ci, "modulate:a", 1.0, 0.4)
 
 func set_hud_hidden(h: bool) -> void:
 	_hidden = h
@@ -556,7 +572,7 @@ func _on_restored(id: String) -> void:
 	var r := Game.find_row("restorations", id)
 	if Game.tutorial_step == T_RESTORE or Game.tutorial_step == T_TOWN:
 		_tutorial_go(T_WRAP, 4.5)
-	await get_tree().create_timer(1.6).timeout
+	await get_tree().create_timer(4.4).timeout     # once the smoke has cleared (Town._restore_animation)
 	big_moment("%s restored!" % r.get("name", "Project"), "The town is coming back to life.", r.get("icon", "sparkle"), "restore")
 
 func _on_sticker(id: String) -> void:
