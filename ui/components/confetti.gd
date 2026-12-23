@@ -7,7 +7,7 @@ var _parts: Array = []
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)      # (anchors alone left it 0 x 0: never seen)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 func burst(origin: Vector2, count := 80, power := 900.0) -> void:

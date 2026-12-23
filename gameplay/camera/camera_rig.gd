@@ -128,11 +128,11 @@ func _follow_walker(w: PlayerWalker, flat: Vector3, delta: float) -> void:
 	elif sp > 0.6:
 		_rest_t = 0.0
 		var off := wrapf(atan2(-flat.x, -flat.z) - yaw, -PI, PI)
-		yaw += sin(off) * FOOT_TURN * clampf(sp / 4.0, 0.0, 1.0) * delta
+		yaw += sin(off) * FOOT_TURN * w.cam_turn * clampf(sp / 4.0, 0.0, 1.0) * delta
 	elif not w.stick_active and w.face_target == null:
 		_rest_t += delta
 		if _rest_t > 0.35:
-			yaw = GP.damp_angle(yaw, w.global_rotation.y, 2.6 * clampf((_rest_t - 0.35) / 0.4, 0.0, 1.0), delta)
+			yaw = GP.damp_angle(yaw, w.global_rotation.y, 2.6 * w.cam_turn * clampf((_rest_t - 0.35) / 0.4, 0.0, 1.0), delta)
 	yaw = wrapf(yaw, -PI, PI)
 	w.cam_yaw = yaw
 

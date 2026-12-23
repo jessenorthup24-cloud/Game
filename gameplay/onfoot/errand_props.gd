@@ -253,7 +253,7 @@ static func pen(half := 1.6) -> Node3D:
 		posts.append(Vector3(t, 0, -half))
 		posts.append(Vector3(-half, 0, t))
 		posts.append(Vector3(half, 0, t))
-	for i in [0, 1, 3, 4]:
+	for i in 5:
 		posts.append(Vector3(-half + i * half / 2.0, 0, half))
 	for p in posts:
 		box(root, Vector3(0.1, 0.8, 0.1), p + Vector3(0, 0.4, 0), WOOD_DARK)
@@ -261,8 +261,7 @@ static func pen(half := 1.6) -> Node3D:
 		box(root, Vector3(half * 2, 0.07, 0.05), Vector3(0, y, -half), WOOD)
 		box(root, Vector3(0.05, 0.07, half * 2), Vector3(-half, y, 0), WOOD)
 		box(root, Vector3(0.05, 0.07, half * 2), Vector3(half, y, 0), WOOD)
-		box(root, Vector3(half * 0.6, 0.07, 0.05), Vector3(-half * 0.7, y, half), WOOD)
-		box(root, Vector3(half * 0.6, 0.07, 0.05), Vector3(half * 0.7, y, half), WOOD)
+		box(root, Vector3(half * 2, 0.07, 0.05), Vector3(0, y, half), WOOD)
 	# a water trough and a feed sack so it reads as "home"
 	box(root, Vector3(0.7, 0.18, 0.28), Vector3(-half * 0.45, 0.12, -half * 0.65), WOOD)
 	box(root, Vector3(0.6, 0.02, 0.2), Vector3(-half * 0.45, 0.2, -half * 0.65), Color("#5b8fa8"))

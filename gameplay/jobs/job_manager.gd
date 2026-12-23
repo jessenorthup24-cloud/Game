@@ -25,6 +25,7 @@ const TYPES := {
 const REWARD := {"coins_base": 35.0, "coins_per_m": 0.12, "xp_base": 30.0, "xp_per_m": 0.06}
 const TYPE_MULT := {"parcel": 1.0, "taxi": 1.05, "tow": 1.2, "icecream": 1.1, "fire": 1.25, "patrol": 1.1, "bus": 1.3, "farm": 1.15, "haul": 1.2, "cruise": 1.15}
 const DISTRICT_MULT := {"square": 1.0, "harbor": 1.25, "farms": 1.5, "works": 1.8, "airfield": 2.1}
+const LEVEL_PAY := 0.06          # job pay per Town Level; above ~0.08 coins pile up with nothing to buy
 const DISTRICT_NAMES := {"square": "Maple Square", "harbor": "Seaside Harbor", "farms": "Clover Farms", "works": "Ironworks Quarry", "airfield": "Skyfield Airfield"}
 const NAMES := ["Rosie", "Mr. Pickles", "Grandma Lu", "Theo", "Mabel", "Captain Jo", "Pip", "Nana Bea", "Ollie", "Dot", "Professor Fig", "Junie", "Mo", "Hazel", "Biscuit", "Auntie Mae", "Leo", "Poppy"]
 const PLACE_LABELS := {"house": "a cozy house", "shop": "the shops", "park": "the park", "beach": "the beach", "market": "the market",
@@ -48,6 +49,8 @@ var _job_props: Array = []
 var _cargo: Array = []      # props riding on the vehicle
 var _hold_t := 0.0
 var _nearby_id := ""
+var _offer_hold := 0.0      # the last job's finish card is up: the next offer waits
+var _inside_t := 0.0        # seconds inside the stop ring
 var _next_id := 1
 var _refresh_t := 0.0
 var _rotate_t := 0.0
@@ -91,6 +94,7 @@ func setup(p: PlayerVehicle, _unused = null) -> void:
 	Events.request_cancel_job.connect(cancel)
 	Events.district_unlocked.connect(func(_id): _refresh_t = 0.5)
 	p.vehicle_changed.connect(func(_id): _on_vehicle_changed())
+	Events.on_foot_changed.connect(func(_on): _set_pins_visible(active.is_empty()))
 	_refresh_t = 0.3
 
 # ====================================================================== offers
@@ -163,7 +167,10 @@ func _make_offer(type: String) -> Dictionary:
 	var start := _pick_start(type, districts, used)
 	if start.is_empty():
 		return {}
-	var plan := _plan(type, start, districts)
+	var lap := type == "cruise" and story_type == "cruise" and districts.has("airfield")
+	if lap:         # Walter and Ava's race: always a lap of the airfield loop
+		start = {"id": "story_loop", "pos": _at("Re"), "yaw": 0.0, "district": "airfield"}
+	var plan := _plan(type, start, districts, lap)
 	if plan.is_empty() or plan.stages.is_empty():
 		return {}
 	var id := "job_%d" % _next_id
@@ -173,8 +180,15 @@ func _make_offer(type: String) -> Dictionary:
 	var cfg: Dictionary = _reward_cfg.get(type, {}) if _reward_cfg.get(type, {}) is Dictionary else {}
 	var dm: float = DISTRICT_MULT.get(d, 1.0)
 	var tm: float = TYPE_MULT.get(type, 1.0)
-	var coins := int(round((float(cfg.get("coins_base", REWARD.coins_base)) + dist * float(cfg.get("coins_per_m", REWARD.coins_per_m))) * dm * tm / 5.0) * 5)
+	# every extra stop is worth something, and pay keeps up with the town (as errands do)
+	var stops: float = 12.0 * (plan.stages.size() - 1) if type != "cruise" else 0.0
+	dm *= 1.0 + LEVEL_PAY * (Game.level - 1)
+	var coins := int(round((float(cfg.get("coins_base", REWARD.coins_base)) + stops + dist * float(cfg.get("coins_per_m", REWARD.coins_per_m))) * dm * tm / 5.0) * 5)
+	dm = DISTRICT_MULT.get(d, 1.0)
 	var xp := int(round((float(cfg.get("xp_base", REWARD.xp_base)) + dist * float(cfg.get("xp_per_m", REWARD.xp_per_m))) * dm * tm))
+	if plan.get("par", false):
+		var par := _par_time(plan, type)
+		plan.gold_hint = "Gold %s, silver %s" % [_fmt_time(par), _fmt_time(par * 1.3)] if type == "cruise" else "Gold star: under %s" % _fmt_time(par)
 	var offer := {
 		"id": id, "type": type, "title": _titles.get(type, TYPES[type].title), "description": plan.description,
 		"icon": _icons.get(type, TYPES[type].icon), "district": d, "district_name": _district_name(d), "pos": road_snap(start.pos),
@@ -205,6 +219,11 @@ func _pick_start(type: String, districts: Array, used: Dictionary) -> Dictionary
 				var d: String = districts[_rng.randi() % districts.size()]
 				var p: Vector3 = t.random_road_point(d)
 				cands.append({"id": "road_%d_%d" % [int(p.x), int(p.z)], "pos": p, "yaw": 0.0, "district": d})
+	# leave room for whoever the story is sending you to talk to
+	if story_type != type:
+		var room := cands.filter(func(c): return not _near_story_giver(c.pos))
+		if not room.is_empty():
+			cands = room
 	if cands.is_empty():
 		return {}
 	# prefer spots not too close and not too far from the player
@@ -224,6 +243,19 @@ func _pick_start(type: String, districts: Array, used: Dictionary) -> Dictionary
 			best_score = score
 			best = c
 	return best
+
+func _near_story_giver(p: Vector3) -> bool:
+	var er: Node = get_parent().get("errands") if get_parent() else null
+	if er == null or str(er.story_errand) == "" or not er.givers.has(er.story_errand):
+		return false
+	return GP.flat_dist(er.givers[er.story_errand].pos, p) < 16.0
+
+## The story's errand giver has just turned up: take down a job pin that would sit on top of them.
+func clear_story_giver() -> void:
+	for o in offers.duplicate():
+		if o.type != story_type and _near_story_giver(o.pos):
+			_remove_offer(o.id)
+	_refresh_t = minf(_refresh_t, 0.5)
 
 func _pick_dest(kinds: Array, districts: Array, from: Vector3, min_d: float, max_d: float, exclude: Array = []) -> Dictionary:
 	var cands := []
@@ -286,12 +318,16 @@ func _stage(kind: String, pos: Vector3, text: String, radius := 5.0, hold := 0.0
 	s.merge(extra)
 	return s
 
+func _at(node: String) -> Vector3:
+	var p: Vector2 = TownLayout.NODES[node]
+	return GP.nearest_road(Vector3(p.x, 0, p.y))
+
 ## Build the stage list for a job type. Returns {stages, distance, description, gold_hint, ...}
-func _plan(type: String, start: Dictionary, districts: Array) -> Dictionary:
+func _plan(type: String, start: Dictionary, districts: Array, lap := false) -> Dictionary:
 	var sp: Vector3 = start.pos
 	var stages := []
 	var desc := ""
-	var gold := "Gold star: no bumps"
+	var gold := "Gold star: 1 bump at most"
 	var plan := {}
 	var pts := [sp]
 	match type:
@@ -308,6 +344,8 @@ func _plan(type: String, start: Dictionary, districts: Array) -> Dictionary:
 				pts.append(h.pos)
 				from = h.pos
 			plan.count = stages.size()
+			if stages.size() == 1:
+				stages[0].text = str(stages[0].text).replace("parcel 1 of %d" % n, "the parcel")
 			desc = "Deliver %d parcel%s around town." % [stages.size(), "" if stages.size() == 1 else "s"]
 		"taxi":
 			var dest := _pick_dest(["shop", "park", "beach", "market", "house", "post_office"], districts, sp, 120.0, 320.0)
@@ -323,7 +361,6 @@ func _plan(type: String, start: Dictionary, districts: Array) -> Dictionary:
 			pts.append(dest.pos)
 			plan.who = who
 			desc = "%s needs a lift to %s." % [who, _label(dest, dk)]
-			gold = "Gold star: a smooth ride (no bumps)"
 		"tow":
 			var g := _pick_dest(["repair_garage", "home_garage"], districts, sp, 100.0, 300.0)
 			if g.is_empty():
@@ -331,7 +368,6 @@ func _plan(type: String, start: Dictionary, districts: Array) -> Dictionary:
 			stages.append(_stage("arrive", g.pos, "Tow the car to the repair garage", 6.0, 0.0, {"icon": "magnet"}))
 			pts.append(g.pos)
 			desc = "A car broke down. Tow it to the repair garage."
-			gold = "Gold star: no bumps on the way"
 		"icecream":
 			var n := _rng.randi_range(2, 3)
 			var ex := [start.get("id", "")]
@@ -355,7 +391,6 @@ func _plan(type: String, start: Dictionary, districts: Array) -> Dictionary:
 			stages.append(_stage("hold", s.pos, "Park in the ring and hold still to spray", 6.0, 3.0, {"icon": "fire", "smoke": true, "smoke_at": _toward(s.pos, s.get("building", s.pos), 3.0)}))
 			pts.append(s.pos)
 			desc = "Smoke reported nearby. Lights on, let's go!"
-			gold = "Gold star: arrive quickly"
 			plan.par = true
 		"patrol":
 			var ex := []
@@ -371,7 +406,6 @@ func _plan(type: String, start: Dictionary, districts: Array) -> Dictionary:
 				pts.append(c.pos)
 				from = c.pos
 			desc = "Visit 3 neighbors who could use a hand."
-			gold = "Gold star: finish quickly"
 			plan.par = true
 		"bus":
 			var n := _rng.randi_range(4, 5)
@@ -414,6 +448,10 @@ func _plan(type: String, start: Dictionary, districts: Array) -> Dictionary:
 			if far.is_empty():
 				return {}
 			var r := GP.route(sp, far.pos)
+			if lap:
+				r = PackedVector3Array()
+				for n in ["Re", "Rf", "Rg", "Rb", "Rc", "Rd", "Ra", "Re"]:
+					r.append(_at(n))
 			var total := GP.route_length(r)
 			var gates := clampi(int(total / 55.0), 4, 9)
 			var acc := 0.0
@@ -435,8 +473,7 @@ func _plan(type: String, start: Dictionary, districts: Array) -> Dictionary:
 				stages[i].text = "Checkpoint %d of %d" % [i + 1, stages.size()]
 			plan.route_len = total
 			pts = [sp, far.pos]
-			desc = "A relaxed checkpoint run. Beat the clock for a medal!"
-			gold = "Medals: bronze, silver, gold by time"
+			desc = "One lap of the airfield loop. Beat the clock for a medal!" if lap else "A relaxed checkpoint run. Beat the clock for a medal!"
 			plan.par = true
 	if stages.is_empty():
 		return {}
@@ -461,6 +498,10 @@ func _add_offer(offer: Dictionary) -> void:
 	add_child(pin)
 	pin.global_position = offer.pos
 	pin.pop_in()
+	pin.add_to_group("minimap_marker")
+	pin.set_meta("minimap_color", col)
+	pin.set_meta("minimap_icon", offer.icon)
+	pin.visible = not GP.on_foot
 	_pins[offer.id] = pin
 	_offer_props[offer.id] = _spawn_offer_props(offer)
 
@@ -558,6 +599,8 @@ func accept(id: String) -> void:
 	active.bumps = 0
 	_stages = plan.stages
 	active.plan = plan
+	if plan.get("par", false):
+		active.par = _par_time(plan, active.type)
 	_hold_t = 0.0
 	_set_pins_visible(false)
 	Events.job_offer_nearby.emit(null)
@@ -626,8 +669,11 @@ func _enter_stage(i: int) -> void:
 func _objective_text() -> String:
 	var st: Dictionary = _stages[active.stage]
 	var t: String = st.text
-	if active.type == "cruise":
+	if active.has("par"):
+		# the time to beat, until it's gone: then just the clock, so being slow never feels like failing
 		t += "  ·  %s" % _fmt_time(active.elapsed)
+		if active.elapsed <= active.par:
+			t += " / %s" % _fmt_time(active.par)
 	return t
 
 func _fmt_time(s: float) -> String:
@@ -647,9 +693,9 @@ func _finish() -> void:
 	var plan: Dictionary = active.plan
 	var stars := 0
 	var medal := ""
-	var gold: bool = active.bumps <= 0
+	var gold: bool = active.bumps <= 1
 	if plan.get("par", false):
-		var par := _par_time()
+		var par: float = active.par
 		if active.type == "cruise":
 			if active.elapsed <= par:
 				medal = "gold"
@@ -673,7 +719,8 @@ func _finish() -> void:
 	if stars > 0:
 		xp = int(xp * 1.1)
 	active.medal = medal
-	var reward := {"coins": coins, "xp": xp, "stars": stars, "medal": medal, "bonus_coins": bonus}
+	var reward := {"coins": coins, "xp": xp, "stars": stars, "medal": medal, "bonus_coins": bonus,
+		"timed": active.has("par"), "missed": int(round(active.coins * 0.25 / 5.0) * 5) if stars == 0 and not active.has("par") else 0}
 	var j := _public(active)
 	_on_job_end(true)
 	_cleanup_job()
@@ -686,15 +733,15 @@ func _finish() -> void:
 	Events.nav_target_changed.emit(null)
 	Events.job_completed.emit(j, reward)
 	_refresh_t = 2.5
+	_offer_hold = 2.6
 
-func _par_time() -> float:
-	var plan: Dictionary = active.plan
+func _par_time(plan: Dictionary, type: String) -> float:
 	var vmax := maxf(player.max_speed, 10.0)
 	var holds := 0.0
-	for s in _stages:
+	for s in plan.stages:
 		holds += float(s.hold) + 2.0
 	var dist: float = plan.distance
-	if active.type == "cruise":
+	if type == "cruise":
 		return dist / (vmax * 0.72) + 4.0
 	return dist / (vmax * 0.55) + holds + 12.0
 
@@ -738,7 +785,12 @@ func _set_pins_visible(v: bool) -> void:
 		var p: Node3D = _pins[id]
 		if is_instance_valid(p):
 			var tw := p.create_tween()
-			tw.tween_property(p, "scale", Vector3.ONE if v else Vector3.ONE * 0.01, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT if v else Tween.EASE_IN)
+			var show := v and not GP.on_foot              # nothing to pick up on foot: they'd only hide people
+			if show:
+				p.visible = true
+			tw.tween_property(p, "scale", Vector3.ONE if show else Vector3.ONE * 0.01, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT if show else Tween.EASE_IN)
+			if not show:
+				tw.tween_callback(p.hide)
 		for n in _offer_props.get(id, []):
 			if is_instance_valid(n):
 				n.visible = v
@@ -1064,14 +1116,16 @@ func _physics_process(delta: float) -> void:
 			_refresh_t = 0.5
 	if _loop.playing:
 		_loop.global_position = player.global_position
+	_offer_hold -= delta
 	if active.is_empty():
-		_check_nearby()
+		if _offer_hold <= 0.0:
+			_check_nearby()
 	else:
 		_tick_job(delta)
 
 func _check_nearby() -> void:
 	var best := ""
-	var bd := OFFER_RADIUS
+	var bd := OFFER_RADIUS if not GP.on_foot else 0.0       # jobs are for the car
 	for o in offers:
 		var d := GP.flat_dist(o.pos, player.global_position)
 		if d < bd:
@@ -1092,20 +1146,22 @@ func _check_nearby() -> void:
 func _tick_job(delta: float) -> void:
 	active.elapsed += delta
 	_obj_t -= delta
-	if active.type == "cruise" and _obj_t <= 0.0:
+	if active.has("par") and _obj_t <= 0.0:
 		_obj_t = 1.0
-		Events.objective_changed.emit(_objective_text(), "flag")
+		Events.objective_tick.emit(_objective_text())
 	var st: Dictionary = _stages[active.stage]
 	var d := GP.flat_dist(player.global_position, st.pos)
 	var inside: bool = d < float(st.radius) + (1.5 if st.kind != "gate" else 0.0)
 	var kmh := player.kmh
 	_speed_hint_cd -= delta
+	_inside_t = _inside_t + delta if inside else 0.0
+	var pushing := _inside_t > 0.7 and player.throttle > 0.5       # still on the gas in the ring, not just arriving
 	match st.kind:
 		"arrive":
 			if inside and kmh < 22.0:
 				_complete_stage()
 				return
-			elif inside and _speed_hint_cd <= 0.0:
+			elif pushing and _speed_hint_cd <= 0.0:
 				_speed_hint_cd = 4.0
 				Events.toast.emit("Ease off to stop in the ring", "hint")
 		"hold":
@@ -1113,7 +1169,7 @@ func _tick_job(delta: float) -> void:
 				_hold_t += delta
 			else:
 				_hold_t = maxf(0.0, _hold_t - delta * 0.5)
-				if inside and _speed_hint_cd <= 0.0 and kmh >= 6.0:
+				if pushing and _speed_hint_cd <= 0.0 and kmh >= 6.0:
 					_speed_hint_cd = 4.0
 					Events.toast.emit("Lift your thumb to stop in the ring", "hint")
 			_set_ring_progress(_hold_t / maxf(float(st.hold), 0.01))

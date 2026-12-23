@@ -1,8 +1,108 @@
 {
- "square": ["Lovely day for a stroll!", "Have you tried the bakery? Once it's fixed up, I mean.", "I remember when the fountain sparkled. Maybe again soon?", "Every job you do makes this town a little brighter.", "My cat likes to nap on warm car bonnets. Watch out!"],
- "harbor": ["Smell that sea air!", "The lighthouse used to shine all night, you know.", "Seagulls stole my chips again.", "Captain Jo always needs a hand with her crates.", "Nothing beats a sunset on the pier."],
- "farms": ["The cows love it when you honk. Gently.", "Best carrots in the valley, I promise.", "That old windmill creaks a happy tune.", "Rain's good for the orchard.", "Wave to the scarecrow, he gets lonely."],
- "works": ["Hard hats on, folks!", "The cranes are like big friendly giraffes.", "Hear that? That's the sound of a town getting back to work.", "Sal loses his toolbox twice a day.", "Smells like sawdust and coffee round here."],
- "airfield": ["Look up! Someone's practising loops.", "Pancakes at the runway diner are legendary.", "I'd love to fly over the whole town one day.", "The race loop is all about having fun, not winning.", "Vintage planes are the prettiest planes."],
- "mansion": ["That old place on Harbor Road? Folks say it was the grandest house in town.", "I'd love to see the lights on in that house again."]
+ "square": [
+  "Lovely day for a stroll!",
+  "Have you tried the bakery? Once it's fixed up, I mean.",
+  "I remember when the fountain sparkled. Maybe again soon?",
+  "Every job you do makes this town a little brighter.",
+  "My cat likes to nap on warm car bonnets. Watch out!"
+ ],
+ "harbor": [
+  "Smell that sea air!",
+  "The lighthouse used to shine all night, you know.",
+  "Seagulls stole my chips again.",
+  "Captain Jo always needs a hand with her crates.",
+  "Nothing beats a sunset on the pier.",
+  "That old place on Harbor Road? Folks say it was the grandest house in town.",
+  "I'd love to see the lights on in that house again."
+ ],
+ "farms": [
+  "The cows love it when you honk. Gently.",
+  "Best carrots in the valley, I promise.",
+  "That old windmill creaks a happy tune.",
+  "Rain's good for the orchard.",
+  "Wave to the scarecrow, he gets lonely."
+ ],
+ "works": [
+  "Hard hats on, folks!",
+  "The cranes are like big friendly giraffes.",
+  "Hear that? That's the sound of a town getting back to work.",
+  "Sal loses his toolbox twice a day.",
+  "Smells like sawdust and coffee round here."
+ ],
+ "airfield": [
+  "Look up! Someone's practising loops.",
+  "Pancakes at the runway diner are legendary.",
+  "I'd love to fly over the whole town one day.",
+  "The race loop is all about having fun, not winning.",
+  "Vintage planes are the prettiest planes."
+ ],
+ "after": {
+  "square_bakery": [
+   "square",
+   "Fresh rolls again! I've had four. Don't tell Bea.",
+   "Have you tried the bakery? Once it's fixed up, I mean."
+  ],
+  "square_fountain": [
+   "square",
+   "Hear that? The fountain's singing again.",
+   "I remember when the fountain sparkled. Maybe again soon?"
+  ],
+  "square_clocktower": [
+   "square",
+   "The clock's right again! I've run out of excuses for being late."
+  ],
+  "square_park": [
+   "square",
+   "I've claimed the bench under the big maple. You can share it."
+  ],
+  "harbor_lighthouse": [
+   "harbor",
+   "The light's back on. I slept like a baby.",
+   "The lighthouse used to shine all night, you know."
+  ],
+  "harbor_icecream": [
+   "harbor",
+   "Two scoops before lunch. It's a rule of the sea."
+  ],
+  "harbor_pier": [
+   "harbor",
+   "I caught a boot off the new pier. It's a good boot!"
+  ],
+  "mansion": [
+   "harbor",
+   "There's a light in the window up at Nan's. It made me smile all the way home.",
+   "That old place on Harbor Road? Folks say it was the grandest house in town.",
+   "I'd love to see the lights on in that house again."
+  ],
+  "farms_windmill": [
+   "farms",
+   "The windmill's stopped creaking. I almost miss the tune.",
+   "That old windmill creaks a happy tune."
+  ],
+  "farms_barn": [
+   "farms",
+   "The barn's so red you can see it from the harbor."
+  ],
+  "farms_pond": [
+   "farms",
+   "The ducks have moved back in. They've got opinions about the bread."
+  ],
+  "works_sawmill": [
+   "works",
+   "The sawmill's humming. Best smell in the world."
+  ],
+  "works_garage": [
+   "works",
+   "Got my brakes done at the garage. I can stop now!"
+  ],
+  "air_diner": [
+   "airfield",
+   "The diner's open! I ordered pancakes and then ordered pancakes.",
+   "Pancakes at the runway diner are legendary."
+  ],
+  "air_lights": [
+   "airfield",
+   "The runway lights look like someone spilled the stars."
+  ]
+ }
 }

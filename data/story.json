@@ -258,6 +258,27 @@
    "errand": "stock_shop"
   },
   {
+   "id": "c1_taxi",
+   "chapter": 1,
+   "type": "job",
+   "title": "Give somebody a taxi ride",
+   "before": [
+    [
+     "walter",
+     "Lifts. Anyone who asks. Anyone who doesn't ask but is carrying a lampshade."
+    ]
+   ],
+   "after": [
+    [
+     "mo",
+     "Word's got round there's a car that'll take you places. Mrs. Hargreaves has already asked if you do funerals. She doesn't have one in mind. She likes to plan."
+    ]
+   ],
+   "coins": 50,
+   "xp": 15,
+   "job": "taxi"
+  },
+  {
    "id": "c1_flour",
    "chapter": 1,
    "type": "errand",
@@ -351,27 +372,6 @@
    "errand": "mail_round"
   },
   {
-   "id": "c1_iris",
-   "chapter": 1,
-   "type": "errand",
-   "title": "Deliver bouquets for Iris",
-   "before": [
-    [
-     "walter",
-     "IRIS. Three bouquets, three doorsteps. Knock and run. She likes it to be a mystery. (It is never a mystery. It is always me.)"
-    ]
-   ],
-   "after": [
-    [
-     "iris",
-     "Did they smile? They smiled. I sent one to somebody I fell out with over a hedge. I think it's time the hedge was forgiven."
-    ]
-   ],
-   "coins": 30,
-   "xp": 10,
-   "errand": "flower_round"
-  },
-  {
    "id": "c1_view",
    "chapter": 1,
    "type": "viewpoint",
@@ -396,25 +396,25 @@
    "xp": 10
   },
   {
-   "id": "c1_taxi",
+   "id": "c1_iris",
    "chapter": 1,
-   "type": "job",
-   "title": "Give somebody a taxi ride",
+   "type": "errand",
+   "title": "Deliver bouquets for Iris",
    "before": [
     [
      "walter",
-     "Lifts. Anyone who asks. Anyone who doesn't ask but is carrying a lampshade."
+     "IRIS. Three bouquets, three doorsteps. Knock and run. She likes it to be a mystery. (It is never a mystery. It is always me.)"
     ]
    ],
    "after": [
     [
-     "mo",
-     "Word's got round there's a car that'll take you places. Mrs. Hargreaves has already asked if you do funerals. She doesn't have one in mind. She likes to plan."
+     "iris",
+     "Did they smile? They smiled. I sent one to somebody I fell out with over a hedge. I think it's time the hedge was forgiven."
     ]
    ],
-   "coins": 50,
-   "xp": 15,
-   "job": "taxi"
+   "coins": 30,
+   "xp": 10,
+   "errand": "flower_round"
   },
   {
    "id": "c1_juniper",
@@ -1611,7 +1611,7 @@
    "id": "c5_race",
    "chapter": 5,
    "type": "job",
-   "title": "Drive a scenic cruise round the loop",
+   "title": "Drive a lap of the airfield loop",
    "before": [
     [
      "walter",

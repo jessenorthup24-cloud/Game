@@ -3,9 +3,9 @@ extends Node3D
 ## wave back when honked at and hop out of the way of the car. Count grows with restorations.
 
 const KINDS := ["park", "crowd", "shop", "market", "beach", "house", "bus_stop", "post_office"]
-const NEAR_MIN := 25.0
-const NEAR_MAX := 110.0
-const DESPAWN := 150.0
+const NEAR_MIN := 18.0
+const NEAR_MAX := 60.0            # close enough that you actually meet them
+const DESPAWN := 85.0
 
 var player: PlayerVehicle
 var beans: Array = []      # {node, a:Vector3, b:Vector3, t:float, speed, dir, wait, hop_cd}
@@ -96,7 +96,9 @@ func _process(delta: float) -> void:
 func _manage() -> void:
 	if not enabled:
 		return
-	var pp := player.global_position
+	var pp := GP.actor_pos(player)
+	var cam := get_viewport().get_camera_3d()
+	var er: Node = get_parent().get("errands")
 	for b in beans.duplicate():
 		if not is_instance_valid(b.node) or GP.flat_dist(b.node.global_position, pp) > DESPAWN:
 			if is_instance_valid(b.node):
@@ -111,11 +113,16 @@ func _manage() -> void:
 		var d := GP.flat_dist(s.pos, pp)
 		if d < NEAR_MIN or d > NEAR_MAX:
 			continue
+		if d < 42.0 and cam and cam.is_position_in_frustum(s.pos):
+			continue                          # nobody pops up in front of your eyes
 		var yaw: float = float(s.get("yaw", 0.0))
 		var along := Basis(Vector3.UP, yaw) * Vector3.RIGHT
-		var off := Vector3(_rng.randf_range(-2, 2), 0, _rng.randf_range(-2, 2))
-		var a: Vector3 = s.pos + off - along * _rng.randf_range(2.0, 6.0)
-		var bpt: Vector3 = s.pos + off + along * _rng.randf_range(2.0, 6.0)
+		# spots are where cars stop: stroll on the pavement beside them, not in the road
+		var at: Vector3 = er.pavement_spot(s) if er else s.pos
+		var into: Vector3 = at - s.pos
+		at += into.normalized() * _rng.randf_range(0.0, 1.6) + along * _rng.randf_range(-2, 2)
+		var a: Vector3 = at - along * _rng.randf_range(2.0, 6.0)
+		var bpt: Vector3 = at + along * _rng.randf_range(2.0, 6.0)
 		# only stroll where there's nothing in the way (planters, shelters, benches, walls, cars)
 		var clear := _clear_walk(a, bpt)
 		if clear.is_empty():

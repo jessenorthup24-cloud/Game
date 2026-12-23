@@ -62,6 +62,14 @@ func refresh() -> void:
 	list.add_child(gr)
 	list.add_child(section("Your Story"))
 	list.add_child(_stats())
+	if menu and menu.has_method("close_then"):
+		var out := UIKit.button("Save and go to the title", "SoftButton", "home", 100)
+		out.add_theme_constant_override("icon_max_width", 48)
+		out.pressed.connect(func() -> void:
+			menu.close_then(func() -> void:
+				Game.save_game()
+				get_tree().change_scene_to_file("res://ui/menu/Title.tscn")))
+		list.add_child(out)
 	list.add_child(_reset())
 	list.add_child(_credits())
 

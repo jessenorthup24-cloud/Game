@@ -2,6 +2,7 @@ extends MenuPage
 ## Garage tab: owned vehicles, showroom and sticker-reward specials (Agent C).
 ## Thumbnails: res://assets/vehicles/thumbs/<model>.png (or <id>.png); falls back to a car tile.
 
+var mode := "mine"
 const STAT_ICONS := [["top_speed_kmh", "speedometer", 80.0], ["accel", "lightning", 1.0], ["handling", "sensitivity", 1.0]]
 
 func refresh() -> void:
@@ -14,8 +15,13 @@ func refresh() -> void:
 	var shop := vs.filter(func(v): return not Game.is_vehicle_unlocked(v.id) and not v.get("special", false))
 	var special := vs.filter(func(v): return not Game.is_vehicle_unlocked(v.id) and v.get("special", false))
 	shop.sort_custom(func(a, b): return [int(a.get("unlock_level", 1)), int(a.get("price", 0))] < [int(b.get("unlock_level", 1)), int(b.get("price", 0))])
-	list.add_child(section("Your Garage", "%d of %d vehicles collected" % [owned.size(), vs.size()]))
-	list.add_child(_grid(owned))
+	list.add_child(_switcher())
+	if mode == "mine":
+		owned.sort_custom(func(a, b): return a.id == Game.current_vehicle and b.id != Game.current_vehicle)
+		list.add_child(section("Your Garage", "%d of %d vehicles collected" % [owned.size(), vs.size()]))
+		list.add_child(_grid(owned))
+		stagger()
+		return
 	if shop.size() > 0:
 		list.add_child(section("Showroom", "New rides unlock as the town grows."))
 		list.add_child(_grid(shop))
@@ -23,6 +29,20 @@ func refresh() -> void:
 		list.add_child(section("Stamp Rewards", "Fill a district's stamp page to win these."))
 		list.add_child(_grid(special))
 	stagger()
+
+func _switcher() -> Control:
+	var h := UIKit.hbox(12)
+	for m in [["mine", "My rides", "car"], ["shop", "Showroom", "store-front"]]:
+		var b := UIKit.button(m[1], "PrimaryButton" if mode == m[0] else "SoftButton", m[2], 92)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.click_sound = "tap"
+		b.add_theme_constant_override("icon_max_width", 34)
+		b.add_theme_font_size_override("font_size", 30)
+		b.pressed.connect(func() -> void:
+			mode = m[0]
+			refresh())
+		h.add_child(b)
+	return h
 
 func _grid(rows: Array) -> GridContainer:
 	var g := GridContainer.new()

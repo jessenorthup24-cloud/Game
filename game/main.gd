@@ -191,9 +191,18 @@ func get_out() -> void:
 	walker.name = "Walker"
 	add_child(walker)
 	# step out on the driver's (left) side, clear of the bodywork
-	var left := -player.global_transform.basis.x
-	var out := player.global_position + left * (player.model.size.x * 0.5 + 0.8)
-	out.y = player.global_position.y + 0.1
+	# (or the other side, or behind, if that's up against a wall)
+	var b := player.global_transform.basis
+	var sx := player.model.size.x * 0.5 + 0.8
+	var sz := player.half_length() + 0.8
+	var out := Vector3.INF
+	for o in [-b.x * sx, b.x * sx, -b.x * sx + b.z * sz * 0.6, b.x * sx + b.z * sz * 0.6, b.z * sz, -b.z * sz]:
+		var p: Vector3 = player.global_position + o + Vector3.UP * 0.1
+		if out == Vector3.INF:
+			out = p
+		if _room_to_stand(p):
+			out = p
+			break
 	walker.global_position = out
 	walker.rotation.y = player.rotation.y
 	walker.cam_yaw = cam.yaw
@@ -204,6 +213,16 @@ func get_out() -> void:
 	GP.on_foot = true
 	GP.sfx("door_close_0%d" % (randi() % 2 + 1), player.global_position)
 	Events.on_foot_changed.emit(true)
+
+func _room_to_stand(p: Vector3) -> bool:
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.36
+	cap.height = 1.6
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cap
+	q.collision_mask = GP.LAYER_WORLD | GP.LAYER_TRAFFIC | GP.LAYER_PROPS
+	q.transform = Transform3D(Basis(), p + Vector3.UP * 1.0)
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 func get_in() -> void:
 	if walker == null:

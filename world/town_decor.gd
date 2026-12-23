@@ -1320,6 +1320,7 @@ func _trees_and_nature() -> void:
 					placed += 1
 			if free_spot(c + Vector2(4, 4), 1.0):
 				batch(pick(BUSHES), Vector3(c.x + 4, 0, c.y + 4), rng.randf() * TAU, 1.3, true, 90)
+	var garden := Rect2(L.MANSION.pos - L.MANSION.size * 0.5, L.MANSION.size)
 	for i in 7000:
 		var p := Vector2(rng.randf_range(-250, 250), rng.randf_range(-250, 178))
 		if town.roads.distance_to_road(p) < 3.5 or Rect2(-92, -250, 334, 100).has_point(p) or Rect2(-37, -32, 74, 64).has_point(p):
@@ -1334,6 +1335,9 @@ func _trees_and_nature() -> void:
 			continue
 		var beach := p.y > TownWorld.coast_z(p.x) - 30.0
 		var r := rng.randf()
+		if garden.has_point(p):                     # Nan's drive and terrace: no weeds
+			pick(GRASS); rng.randf(); rng.randf()   # same number of rolls, so the rest of town stays put
+			continue
 		if beach:
 			if r < 0.2:
 				batch(pick(ROCKS), Vector3(p.x, 0, p.y), rng.randf() * TAU, rng.randf_range(0.3, 0.6), false, 70)

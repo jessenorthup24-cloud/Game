@@ -21,7 +21,9 @@ var enabled := true
 func setup(p: PlayerVehicle, _b = null) -> void:
 	player = p
 	_rng.randomize()
-	VehicleDB.warm_traffic_pool(10)
+	# background loading waits until the town is built: loading on other threads while the main thread is
+	# still loading and freeing models is asking for a crash
+	get_tree().create_timer(0.5).timeout.connect(func() -> void: VehicleDB.warm_traffic_pool(10))
 	_build_graph()
 	Events.player_honked.connect(_on_honk)
 	Events.district_unlocked.connect(func(_d): _refresh_allowed())
@@ -61,6 +63,7 @@ func _physics_process(delta: float) -> void:
 	_refresh_obstacles(delta)
 	if player == null or _pts.is_empty() or not enabled:
 		return
+	_player_still = _player_still + delta if player.kmh < 1.0 else 0.0
 	_spawn_t -= delta
 	if _spawn_t <= 0.0:
 		_spawn_t = 1.0
@@ -185,7 +188,7 @@ func _desired_speed(c: Dictionary) -> float:
 	rel.y = 0
 	var ahead := rel.dot(fwd)
 	var side := absf(rel.dot(Vector3(-fwd.z, 0, fwd.x)))
-	if ahead > 0.0 and ahead < look + player.half_length() and side < 2.8 and not GP.on_foot:   # parked: they drive round
+	if ahead > 0.0 and ahead < look + player.half_length() and side < 2.8 and not _player_parked():   # parked: they drive round
 		want = minf(want, maxf(0.0, (ahead - c.len * 0.5 - player.half_length() - 2.0) * 0.8))
 	# people in the road: you on foot (traffic never runs you down), and townsfolk crossing
 	for q in PropPhysics.pushers:
@@ -213,6 +216,11 @@ func _desired_speed(c: Dictionary) -> float:
 					want = minf(want, maxf(0.0, (ah - (c.len + o.len) * 0.5 - 2.0) * 0.8))
 	return want
 
+## You're out of the car, or you've been standing still for a bit: nobody should queue behind you for ever.
+var _player_still := 0.0
+func _player_parked() -> bool:
+	return GP.on_foot or _player_still > 2.5
+
 ## Parked cars, errand trucks and your own parked car: steer out round them like a real driver.
 var _obstacles: Array = []
 var _obst_t := 0.0
@@ -234,7 +242,7 @@ func _dodge_point(c: Dictionary, pos: Vector3, fwd: Vector3) -> Variant:
 	var best: Variant = null
 	var best_ah := INF
 	var list: Array = _obstacles.duplicate()
-	if GP.on_foot and is_instance_valid(player):
+	if _player_parked() and is_instance_valid(player):
 		list.append(player)          # your car, parked while you walk
 	for o in list:
 		if not is_instance_valid(o):

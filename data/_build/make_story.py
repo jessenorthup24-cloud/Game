@@ -55,6 +55,11 @@ step(1, "c1_pat", "errand", "Give Pat the Grocer a hand", errand="stock_shop", c
 ], after=[
  ("pat", "Neat corners. Labels facing out. You've got his hands. Take an apple. Take four."),
 ])
+step(1, "c1_taxi", "job", "Give somebody a taxi ride", job="taxi", coins=50, xp=15, before=[
+ ("walter", "Lifts. Anyone who asks. Anyone who doesn't ask but is carrying a lampshade."),
+], after=[
+ ("mo", "Word's got round there's a car that'll take you places. Mrs. Hargreaves has already asked if you do funerals. She doesn't have one in mind. She likes to plan."),
+])
 step(1, "c1_flour", "errand", "Carry flour for Bea the Baker", errand="bakery_flour", coins=60, xp=10, before=[
  ("walter", "BEA. Flour sacks. Payment: one (1) cinnamon roll. DO NOT ACCEPT TWO. Accepted two. Worth it."),
 ], after=[
@@ -77,21 +82,16 @@ step(1, "c1_penny", "errand", "Walk Penny's post round", errand="mail_round", co
 ], after=[
  ("penny", "Four doors, four hellos? Goodness. That street hasn't said four hellos since I've had it."),
 ])
-step(1, "c1_iris", "errand", "Deliver bouquets for Iris", errand="flower_round", coins=30, xp=10, before=[
- ("walter", "IRIS. Three bouquets, three doorsteps. Knock and run. She likes it to be a mystery. (It is never a mystery. It is always me.)"),
-], after=[
- ("iris", "Did they smile? They smiled. I sent one to somebody I fell out with over a hedge. I think it's time the hedge was forgiven."),
-])
 step(1, "c1_view", "viewpoint", "Take a photo from a scenic viewpoint", coins=40, xp=10, before=[
  ("walter", "Took R. up to the viewpoint. Ran out of film. Told her I'd come back Tuesday with more. Note to self: BUY FILM."),
  ("nan", "He never did buy film. Take one for us, would you, darling? Look for the camera ring."),
 ], after=[
  ("nan", "Oh, it's come through on my telephone. Look at it. Is that the fountain going? ...I'll just be a minute. There's something in my eye. It's Sunnyside."),
 ])
-step(1, "c1_taxi", "job", "Give somebody a taxi ride", job="taxi", coins=50, xp=15, before=[
- ("walter", "Lifts. Anyone who asks. Anyone who doesn't ask but is carrying a lampshade."),
+step(1, "c1_iris", "errand", "Deliver bouquets for Iris", errand="flower_round", coins=30, xp=10, before=[
+ ("walter", "IRIS. Three bouquets, three doorsteps. Knock and run. She likes it to be a mystery. (It is never a mystery. It is always me.)"),
 ], after=[
- ("mo", "Word's got round there's a car that'll take you places. Mrs. Hargreaves has already asked if you do funerals. She doesn't have one in mind. She likes to plan."),
+ ("iris", "Did they smile? They smiled. I sent one to somebody I fell out with over a hedge. I think it's time the hedge was forgiven."),
 ])
 step(1, "c1_juniper", "errand", "Load Juniper's apple truck", errand="market_produce", coins=40, xp=10, before=[
  ("juniper", "First market in ages and I sold out of EVERYTHING. Can you help me load up? I'd ask the truck but it's a truck."),
@@ -378,7 +378,7 @@ step(5, "c5_hangar", "restore", "Restore the Big Hangar", site="air_hangar", coi
 ], after=[
  ("gerald", "The acoustics! Did you hear that \"hhhuuurr\"? It had LAYERS!"),
 ])
-step(5, "c5_race", "job", "Drive a scenic cruise round the loop", job="cruise", vehicle="rally_mini", gift_before="rally_mini", coins=1100, xp=30, before=[
+step(5, "c5_race", "job", "Drive a lap of the airfield loop", job="cruise", vehicle="rally_mini", gift_before="rally_mini", coins=1100, xp=30, before=[
  ("walter", "Raced Ava round the loop. Lost. Raced her again. Lost. Had a lovely time. If you are reading this, please beat Ava. Rally car is in the shed."),
 ], after=[
  ("ava", "You beat my time. Right. Well. I'm not cross. I'm going to go and stand near the windsock for a bit."),

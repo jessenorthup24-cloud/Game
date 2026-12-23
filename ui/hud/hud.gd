@@ -169,11 +169,11 @@ func _build_objective() -> void:
 	sb.content_margin_left = 16
 	sb.content_margin_right = 12
 	_objective.add_theme_stylebox_override("panel", sb)
-	var h := UIKit.hbox(14)
-	_obj_icon = UIKit.icon_rect("package", 68, "color")
+	var h := UIKit.hbox(12)
+	_obj_icon = UIKit.icon_rect("package", 60, "color")
 	h.add_child(_obj_icon)
 	_obj_label = UIKit.label("", "Subheading", HORIZONTAL_ALIGNMENT_LEFT, true)
-	_obj_label.add_theme_font_size_override("font_size", 32)
+	_obj_label.add_theme_font_size_override("font_size", 30)
 	_obj_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_obj_label.custom_minimum_size.x = 300
 	h.add_child(_obj_label)
@@ -235,7 +235,7 @@ func _build_story_card() -> void:
 			else:
 				Events.request_switch_vehicle.emit(_story_action.substr(7))
 		else:
-			Events.request_open_menu.emit("story"))
+			Events.request_open_menu.emit(_story_action if _story_action != "" else "story"))
 	root.add_child(_story_card)
 
 var _story_t := 0.0
@@ -524,6 +524,7 @@ func _connect() -> void:
 	Events.player_vehicle_spawned.connect(_on_vehicle_spawned)
 	Events.menu_visibility_changed.connect(func(open: bool) -> void:
 		root.visible = not open and not _hidden
+		_let_go()
 		_refresh_badge()
 		if open and Game.tutorial_step == T_TOWN:
 			_tutorial_go(T_RESTORE))
@@ -557,18 +558,18 @@ func _on_vehicle_spawned(v: Node3D) -> void:
 	_minimap.refresh_map()
 
 # ---------------------------------------------------------------- coins / xp
-## Red "!" on the Town button whenever something new is affordable (restoration or vehicle).
+## Red "!" on the Town button whenever there's a project or a bit of Nan's house you can pay for.
 func _refresh_badge() -> void:
 	var show := false
 	for r in Game.table("restorations"):
 		if not Game.is_restored(r.id) and Game.is_district_unlocked(r.get("district", "")) and Game.can_afford(int(r.get("cost", 0))):
 			show = true
 			break
-	if not show:
-		for v in Game.table("vehicles"):
-			if not Game.is_vehicle_unlocked(v.id) and not v.get("special", false) and Game.level >= int(v.get("unlock_level", 1)) and Game.can_afford(int(v.get("price", 0))):
-				show = true
-				break
+	var house := Game.mansion_next()
+	if not show and not house.is_empty() and Game.level >= int(house.get("level", 1)) and Game.can_afford(int(house.get("cost", 0))):
+		show = true
+	if Game.tutorial_step < T_TOWN:
+		show = false                 # one thing at a time in the first minutes
 	if show and not _badge.visible:
 		_badge.visible = true
 		UIKit.pop_in(_badge, 0.0, 0.3)
@@ -639,24 +640,31 @@ func _update_level(animated: bool) -> void:
 	_level_badge.queue_redraw()
 
 func _on_level_up(lv: int) -> void:
+	UIKit.punch(_level_pill, 0.2)
 	var unlocks := Game.level_unlocks(lv)
+	if Game.quiet_levels or unlocks.districts.size() > 0:
+		return                       # the story is topping you up, or the new district's own banner says it
 	var sub := "The town feels a little brighter."
 	if unlocks.vehicles.size() > 0:
 		sub = "%d new vehicle%s in the Garage!" % [unlocks.vehicles.size(), "s" if unlocks.vehicles.size() > 1 else ""]
-	if unlocks.districts.size() > 0:
-		sub = "A new district is open!"
+	var house := Game.mansion_next()
+	if not house.is_empty() and int(house.get("level", 1)) == lv:
+		sub = "Builders are ready for Nan's %s." % str(house.get("name", "house")).to_lower()
 	big_moment("Town Level %d!" % lv, sub, "level-up")
-	UIKit.punch(_level_pill, 0.2)
 
 func _on_district_unlocked(id: String) -> void:
 	var d := Game.find_row("districts", id)
-	big_moment("%s is open!" % d.get("name", id.capitalize()), d.get("description", "New roads to explore."), d.get("icon", "map"))
+	var title := "%s is open!" % d.get("name", id.capitalize())
+	big_moment(title if Game.quiet_levels else "Town Level %d: %s" % [Game.level, title], d.get("description", "New roads to explore."), d.get("icon", "map"))
 	_minimap.refresh_map()
 
 func _on_restored(id: String) -> void:
 	var r := Game.find_row("restorations", id)
 	if Game.tutorial_step == T_RESTORE or Game.tutorial_step == T_TOWN:
-		_tutorial_go(T_WRAP, 4.5)
+		if StoryManager.enabled():
+			_tutorial_done()         # the story takes it from here
+		else:
+			_tutorial_go(T_WRAP, 4.5)
 	await get_tree().create_timer(4.4).timeout     # once the smoke has cleared (Town._restore_animation)
 	big_moment("%s restored!" % r.get("name", "Project"), "The town is coming back to life.", r.get("icon", "sparkle"), "restore")
 
@@ -772,27 +780,28 @@ func _on_job_completed(job: Dictionary, reward: Dictionary) -> void:
 	_job_active = false
 	_refresh_cancel()
 	var stars := int(reward.get("stars", 0))
-	_show_job_done(int(reward.get("coins", _job_coins(job))), int(reward.get("xp", _job_xp(job))), stars, str(reward.get("medal", "")), int(reward.get("bonus_coins", 0)))
+	_show_job_done(int(reward.get("coins", _job_coins(job))), int(reward.get("xp", _job_xp(job))), stars, str(reward.get("medal", "")), int(reward.get("bonus_coins", 0)), bool(reward.get("timed", false)), int(reward.get("missed", 0)), int(job.get("bumps", 0)))
 	if Game.tutorial_step >= T_FIND and Game.tutorial_step <= T_FINISH:
 		# afford a project yet? then go spend it; otherwise one more job
-		if _cheapest_project_cost() <= Game.coins + int(reward.get("coins", 0)):
+		if _cheapest_project_cost() <= Game.coins:
 			_tutorial_go(T_TOWN, 2.6)
 		else:
 			_tutorial_go(T_FIND, 2.6)
 
-func _show_job_done(coins: int, xp: int, stars: int, medal := "", bonus := 0) -> void:
+func _show_job_done(coins: int, xp: int, stars: int, medal := "", bonus := 0, timed := false, missed := 0, bumps := 0) -> void:
 	UIKit.play("confirm")
+	_job_card_up = true
 	var card := UIKit.panel("Banner")
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var v := UIKit.vbox(10)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	var title_text := "Job done!"
-	if stars > 0:
-		title_text = "Gold star job!"
-	elif medal != "":
+	if medal != "":
 		title_text = "%s medal!" % medal.capitalize()
+	elif stars > 0:
+		title_text = "Gold star job!"
 	if stars > 0 or medal != "":
-		var ic := UIKit.icon_rect("star" if stars > 0 else "medal", 96, "glyph")
+		var ic := UIKit.icon_rect("medal" if medal != "" else "star", 96, "glyph")
 		if medal == "silver":
 			ic.modulate = Color(0.85, 0.9, 1.0)
 		elif medal == "bronze":
@@ -808,21 +817,25 @@ func _show_job_done(coins: int, xp: int, stars: int, medal := "", bonus := 0) ->
 		rh.add_child(UIKit.chip("star", "+%d XP" % xp, "Chip"))
 	v.add_child(rh)
 	if bonus > 0:
-		var b := UIKit.label("includes +%s smooth-driving bonus" % UIKit.fmt(bonus), "Caption", HORIZONTAL_ALIGNMENT_CENTER)
+		var b := UIKit.label("includes +%s %s bonus" % [UIKit.fmt(bonus), "speedy" if timed else "smooth-driving"], "Caption", HORIZONTAL_ALIGNMENT_CENTER)
 		v.add_child(b)
+	elif missed > 0:
+		v.add_child(UIKit.label("%d bumps. A smooth ride earns +%s" % [bumps, UIKit.fmt(missed)], "Caption", HORIZONTAL_ALIGNMENT_CENTER))
 	card.add_child(v)
 	_moment_layer.add_child(card)
 	await get_tree().process_frame
 	var vs := root.get_viewport_rect().size
-	card.position = Vector2((vs.x - card.size.x) / 2, vs.y * 0.43)
+	card.position = Vector2((vs.x - card.size.x) / 2, vs.y * 0.6)      # below the car, so you see what you did
 	UIKit.pop_in(card)
 	if stars > 0:
 		_confetti.burst(card.get_global_rect().get_center(), 40, 800)
 	_last_burst_pos = card.get_global_rect().get_center()
 	await get_tree().create_timer(2.3).timeout
+	_job_card_up = false
 	if is_instance_valid(card):
 		UIKit.fade_out_free(card)
 
+var _job_card_up := false
 func _on_objective(text: String, icon: String) -> void:
 	if text == "":
 		if _objective.visible:
@@ -843,10 +856,14 @@ func _on_objective(text: String, icon: String) -> void:
 	UIKit.play("toast")
 
 func _refresh_cancel() -> void:
-	_obj_cancel.visible = _job_active
+	_obj_cancel.visible = _job_active or _errand_on()
 	_cancel_armed = false
 	_obj_cancel.text = ""
 	_obj_cancel.theme_type_variation = "SoftButton"
+
+func _errand_on() -> bool:
+	var m := _main()
+	return m != null and m.get("errands") != null and not m.errands.active.is_empty() and not m.errands.active.done
 
 func _on_cancel_pressed() -> void:
 	if not _cancel_armed:
@@ -859,12 +876,20 @@ func _on_cancel_pressed() -> void:
 				_refresh_cancel())
 	else:
 		_refresh_cancel()
-		Events.request_cancel_job.emit()
+		if _job_active:
+			Events.request_cancel_job.emit()
+		elif _errand_on():
+			_main().errands.give_up()
 
 # ---------------------------------------------------------------- interact
 func _on_poi(kind: String, id: String) -> void:
+	if kind == "garage" and Game.tutorial_step < T_TOWN:
+		kind = ""                    # nothing to do in there yet, and it shouted over "hold to drive"
 	_interact_kind = kind
 	_interact_id = id
+	if _on_foot and _walk_kind != "":
+		return                       # someone to talk to: the button is theirs until you step away
+	_interact_btn.theme_type_variation = "GoldButton"
 	if kind == "":
 		if _interact_btn.visible:
 			_hide_interact()
@@ -878,14 +903,14 @@ func _on_poi(kind: String, id: String) -> void:
 			if n.is_empty():
 				_interact_btn.text = "Your mansion"
 			else:
-				_interact_btn.text = "Mansion: %s  -  %s" % [n.get("name", ""), UIKit.fmt(int(n.get("cost", 0)))]
+				_interact_btn.text = _price_text(int(n.get("cost", 0)), "Build", str(n.get("name", "")))
 			_interact_btn.icon = UIKit.icon("home", "glyph")
 		"restoration":
 			var r := Game.find_row("restorations", id)
 			if Game.is_restored(id):
 				_interact_kind = ""
 				return
-			_interact_btn.text = "Restore %s  -  %s" % [r.get("name", "project"), UIKit.fmt(int(r.get("cost", 0)))]
+			_interact_btn.text = _price_text(int(r.get("cost", 0)), "Restore", str(r.get("name", "project")))
 			_interact_btn.icon = UIKit.icon("coin", "glyph")
 		_:
 			_interact_btn.text = id.capitalize() if id != "" else kind.capitalize()
@@ -903,15 +928,22 @@ func _on_poi(kind: String, id: String) -> void:
 	_interact_btn.position.x = (root.get_viewport_rect().size.x - _interact_btn.size.x) / 2
 	UIKit.pop_in(_interact_btn, 0.0, 0.7)
 
+## The price comes first: a long name can lose its end, the price can't.
+func _price_text(cost: int, verb: String, what: String) -> String:
+	if Game.can_afford(cost):
+		return "%s  ·  %s %s" % [UIKit.fmt(cost), verb, what]
+	_interact_btn.theme_type_variation = "SoftButton"
+	return "%s more coins for %s" % [UIKit.fmt(cost - Game.coins), what]
+
 func _hide_interact() -> void:
 	var t := create_tween()
 	t.tween_property(_interact_btn, "modulate:a", 0.0, 0.2)
 	t.tween_callback(func() -> void:
-		if _interact_kind == "":
+		if _interact_kind == "" and not (_on_foot and _walk_kind != ""):
 			_interact_btn.visible = false)
 
 func _on_interact() -> void:
-	if _on_foot and _walk_kind != "" and _interact_kind == "":
+	if _on_foot and _walk_kind != "":
 		Events.request_walker_interact.emit()
 		return
 	Events.request_interact.emit(_interact_kind, _interact_id)
@@ -922,6 +954,74 @@ func _on_interact() -> void:
 			Events.request_open_menu.emit("town")
 		"restoration":
 			UIKit.restore_project(_interact_id, self)
+
+## Godot turns only the first finger into a mouse click, and buttons only listen to the mouse: with a thumb
+## driving, every other finger tapped a dead screen. So the HUD presses its buttons for the other fingers.
+var _mouse_finger := -1
+var _held_btns := {}                 # finger -> Button
+var _back_finger := -1
+var _back_x := 0.0
+
+func _touch_buttons() -> Array:
+	var out: Array = _dlg_choices.get_children() if _dialog.visible else []
+	out.append_array([_offer.find_child("Accept", true, false), _interact_btn, _obj_cancel, _horn_btn, _rev_btn, _foot_btn, _menu_btn])
+	return out
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenDrag:
+		if event.index == _back_finger and _player:          # slide on Back to steer while you reverse
+			_player.set("back_steer", clampf((event.position.x - _back_x) / 110.0, -1.0, 1.0))
+		if _held_btns.has(event.index):
+			get_viewport().set_input_as_handled()
+		return
+	if not event is InputEventScreenTouch:
+		return
+	if not event.pressed:
+		if event.index == _back_finger:
+			_back_finger = -1
+			if _player:
+				_player.set("back_steer", 0.0)
+		if event.index == _mouse_finger:
+			_mouse_finger = -1
+		if _held_btns.has(event.index):
+			var b: Button = _held_btns[event.index]
+			_held_btns.erase(event.index)
+			if is_instance_valid(b):
+				b.button_up.emit()
+				if b.is_visible_in_tree() and b.get_global_rect().grow(12.0).has_point(event.position):
+					b.pressed.emit()
+			get_viewport().set_input_as_handled()
+		return
+	var first := _mouse_finger == -1
+	if first:
+		_mouse_finger = event.index
+	if not root.visible or root.modulate.a < 0.5 or get_tree().paused or StoryScene.is_open() or CollectReveal.is_busy():
+		return
+	if _rev_btn.is_visible_in_tree() and _rev_btn.get_global_rect().has_point(event.position):
+		_back_finger = event.index
+		_back_x = event.position.x
+	if first:
+		return                       # the mouse has this one
+	for b in _touch_buttons():
+		if b is Button and b.is_visible_in_tree() and not b.disabled and b.get_global_rect().has_point(event.position):
+			_held_btns[event.index] = b
+			b.button_down.emit()
+			get_viewport().set_input_as_handled()
+			return
+
+## Nothing may stay pressed behind a menu, a scene or another app.
+func _let_go() -> void:
+	for a in ["reverse", "horn"]:
+		Input.action_release(a)
+	_held_btns.clear()
+	_mouse_finger = -1
+	_back_finger = -1
+	if _player and is_instance_valid(_player):
+		_player.set("back_steer", 0.0)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		_let_go()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not root.visible:
@@ -935,7 +1035,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 # ---------------------------------------------------------------- toasts & moments
+var _toast_wait: Array = []
 func toast(text: String, icon := "", image_path := "", silent := false) -> void:
+	if _moment_busy:
+		_toast_wait.append([text, icon, image_path, silent])       # it would play out unseen behind the banner
+		return
 	var p := UIKit.panel("HudCard")
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := UIKit.sb("HudCard")
@@ -984,11 +1088,14 @@ func big_moment(title: String, subtitle: String, icon: String, sound := "") -> v
 func _next_moment() -> void:
 	if _moment_queue.is_empty():
 		_moment_busy = false
+		for w in _toast_wait:
+			toast(w[0], w[1], w[2], w[3])
+		_toast_wait.clear()
 		return
 	_moment_busy = true
 	# a stamp or postcard found in the same breath shows first: the banner would play unseen behind the book
 	await get_tree().process_frame
-	while CollectReveal.is_busy() or StoryScene.is_open():
+	while CollectReveal.is_busy() or StoryScene.is_open() or _job_card_up:
 		await get_tree().process_frame
 	var m: Array = _moment_queue.pop_front()
 	var vs := root.get_viewport_rect().size
@@ -1081,7 +1188,7 @@ const TUTORIAL := {
 	T_DRIVE: ["Touch and hold anywhere to drive", "touch-hold"],
 	T_STEER: ["Slide your thumb left or right to steer", "swipe"],
 	T_FIND: ["Follow the arrow to your next stop", "location"],
-	T_ACCEPT: ["Tap Accept to take the job", "check"],
+	T_ACCEPT: ["Tap Let's go! to take the job", "check"],
 	T_FINISH: ["Follow the arrow to finish the job", "location"],
 	T_TOWN: ["Great! Tap Town to spend your coins", "home"],
 	T_RESTORE: ["", "home"],     # shown inside the Town menu (tab_town.gd)
@@ -1203,6 +1310,8 @@ func _process(delta: float) -> void:
 		var hy := vsz.y - _ins.w - BOTTOM_BTN - 300
 		if _offer.visible:
 			hy = minf(hy, _offer.position.y - _hint.size.y - 28)
+		elif _interact_btn.visible:
+			hy = minf(hy, _interact_btn.position.y - _hint.size.y - 20)
 		_hint.position.x = (vsz.x - _hint.size.x) / 2
 		_hint.position.y = lerpf(_hint.position.y, hy, clampf(delta * 10.0, 0.0, 1.0))
 	if _hint_timer > 0.0:
@@ -1228,10 +1337,10 @@ func _check_district() -> void:
 		var night := tod < 0.24 or tod > 0.8
 		if night != _night:
 			_night = night
-			_start_music()
+			_start_music(false)
 	if _player == null or not is_instance_valid(_player) or not town.has_method("get_district_at"):
 		return
-	var d: String = town.get_district_at(_player.global_position)
+	var d: String = town.get_district_at(GP.actor_pos(_player))
 	if d != "" and d != _district:
 		var first := _district == ""
 		_district = d
@@ -1239,8 +1348,10 @@ func _check_district() -> void:
 		if row.get("ambience", "") != "":
 			Audio.ambience(row.ambience, -20.0)
 		if not first:
-			_show_district_card(row.get("name", d.capitalize()))
-			_start_music()
+			if not _seen_districts.has(d):          # once a session is a welcome; every border is nagging
+				_show_district_card(row.get("name", d.capitalize()))
+			_start_music(false)
+		_seen_districts[d] = true
 
 const PLAYLISTS := {
 	"square": ["lofi_cat_caffe", "lofi_a_cup_of_tea", "lofi_florist"],
@@ -1250,8 +1361,9 @@ const PLAYLISTS := {
 	"airfield": ["lofi_evening", "lofi_oceanside", "lofi_cue"],
 	"night": ["lofi_chill_lofi", "lofi_bartender", "lofi_rainy_forest"],
 }
-func _start_music() -> void:
-	Audio.playlist(PLAYLISTS["night"] if _night else PLAYLISTS.get(_district, PLAYLISTS["square"]))
+var _seen_districts := {}
+func _start_music(now := true) -> void:
+	Audio.playlist(PLAYLISTS["night"] if _night else PLAYLISTS.get(_district, PLAYLISTS["square"]), now)
 
 func _show_district_card(name: String) -> void:
 	(_district_card.find_child("Name", true, false) as Label).text = name
@@ -1339,6 +1451,18 @@ func _layout_foot() -> void:
 	else:
 		_foot_btn.position = Vector2(vs.x - _ins.z - 8 - BOTTOM_BTN * 3 - 40, by)
 
+## Until you've done your first errand, the Get out button pulses when you've parked by who you came to see.
+func _story_wants_out() -> bool:
+	var m := _main()
+	return m != null and m.get("story") != null and int(Game.stats.get("errands", 0)) == 0 and m.story.parked_by_giver()
+
+func _pulse_get_out(on: bool) -> void:
+	var p := _foot_btn.get_node_or_null("TutPulse")
+	if on and p == null:
+		_foot_btn.add_child(_tut_pulse())
+	elif not on and p:
+		p.queue_free()
+
 func _set_foot_caption(icon_name: String, caption: String) -> void:
 	for c in _foot_btn.get_children():
 		if c is TextureRect:
@@ -1364,13 +1488,16 @@ func _on_foot_changed(on: bool) -> void:
 		who = _main().walker              # the arrow and minimap follow you, not the parked car
 	_minimap.player = who
 	_nav.player = who
+	if not on:
+		_foot_btn.visible = false    # it said "Get in"; it comes back as "Get out"
+	_let_go()
 	_horn_btn.visible = not on
 	_rev_btn.visible = not on
 	if on:
 		_hide_interact()
 		if not Game.has_meta("foot_tip"):
 			Game.set_meta("foot_tip", true)
-			show_hint("Drag anywhere to walk, further to run. A second finger looks around. Townsfolk with a ! have errands", "touch-hold", 6.0)
+			show_hint("Drag to walk, further to run. Use a second finger to look around", "touch-hold", 6.0)
 	_layout_foot()
 
 func _tick_foot(_delta: float) -> void:
@@ -1381,7 +1508,7 @@ func _tick_foot(_delta: float) -> void:
 		var w: PlayerWalker = m.walker
 		var near: bool = m.can_get_in()
 		_set_foot_caption("car" if near else "key", "Get in" if near else "Call car")
-		_foot_btn.visible = near or m.vehicle_distance() > 25.0
+		_foot_btn.visible = true
 		_stick.on = w.stick_active
 		if w.stick_active:
 			_stick.origin = w.stick_origin
@@ -1392,7 +1519,8 @@ func _tick_foot(_delta: float) -> void:
 		_stick.on = false
 		_stick.queue_redraw()
 		var stopped := absf(_player.speed) < 0.6 if _player and is_instance_valid(_player) else false
-		var show: bool = stopped and not _offer.visible and not _menu_open_now()
+		var show: bool = stopped and not _menu_open_now()
+		_pulse_get_out(show and _story_wants_out())
 		if show != _foot_btn.visible:
 			_foot_btn.visible = show
 			if show:
@@ -1405,9 +1533,13 @@ func _menu_open_now() -> bool:
 func _on_walker_interact(kind: String, label: String) -> void:
 	_walk_kind = kind
 	if kind == "":
-		if _interact_kind == "" and _interact_btn.visible:
+		if _interact_kind != "":
+			_on_poi(_interact_kind, _interact_id)
+		elif _interact_btn.visible:
 			_hide_interact()
 		return
+	_interact_btn.theme_type_variation = "GoldButton"
+	_interact_btn.modulate.a = 1.0
 	_interact_btn.text = label
 	_interact_btn.icon = UIKit.icon("interact-hand", "glyph")
 	_interact_btn.custom_minimum_size.x = minf(root.get_viewport_rect().size.x - 60, 560)
@@ -1471,7 +1603,25 @@ func _apply_nav() -> void:
 		t = _tut_target
 	_nav.target = t
 	_minimap.nav_target = t
+	_guide_to(t)
 	_minimap.waypoint = GP.waypoint
+
+## The road chevrons lead to wherever the arrow points, not only to jobs (jobs set their own).
+var _guided: Variant = null
+func _guide_to(t: Variant) -> void:
+	var m := _main()
+	if m == null or m.get("jobs") == null or m.jobs == null or _player == null or not is_instance_valid(_player):
+		return
+	if not m.jobs.active.is_empty():
+		_guided = null
+	else:
+		var want: Variant = t
+		if _on_foot or (t is Vector3 and GP.flat_dist(t, _player.global_position) < 16.0):
+			want = null
+		if want != _guided or (want == null) != (m.jobs._guide.target == null):
+			_guided = want
+			m.jobs._guide.set_target(want, UIKit.PEACH)
+	_nav.guide = m.jobs._guide if not _on_foot else null
 
 func _check_waypoint(delta: float) -> void:
 	_wp_check -= delta

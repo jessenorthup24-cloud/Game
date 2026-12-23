@@ -34,14 +34,16 @@ for a Lantern Night that was cancelled six years ago without anyone telling them
 - The neighbors build the first 9 stages of Nan's house for free as chapters end. The last 5 are bought.
 - Projects off the main path still get a line from somebody (`thanks`).
 - Scenes: `ui/components/story_scene.gd` (portraits, notebook pages, chapter cards, lanterns). Finale: `story_finale.gd`.
-- Save: `Game.story_step`, `story_seen`, `story_count`. Tests set `Game.persist = false`, which turns the story off unless `STORY=1`.
+- Story errands skip the generic ask / thanks cards: the scenes do the talking.
+- Save: the step is stored by id (`story_id`), so the script can be re-ordered. `Game.story_step`, `story_seen`, `story_count`. Tests set `Game.persist = false`, which turns the story off unless `STORY=1`.
 
 Tone: short lines, dry jokes, sincere underneath. Nobody is mean. Walter is remembered with fondness, never with gloom.
 
 ## Controls
-Hold to drive, slide to steer, let go to stop. Back and Honk bottom right. **Get out** when stopped: drag to walk, drag far to run. Up on the stick is always up the screen (read against the camera every frame); the camera turns to follow and settles behind you; a second finger looks around. Whatever stands between the camera and you dissolves (`gameplay/camera/see_through.gd`).
+Hold to drive, slide to steer, let go to stop. Back and Honk bottom right, and they work with the other thumb while you drive (`HUD._input`); slide on Back to steer in reverse. Cars ease off by themselves in a hard turn. **Get out** when stopped: drag to walk, drag far to run. Up on the stick is always up the screen (read against the camera every frame); the camera turns to follow and settles behind you; a second finger looks around. Whatever stands between the camera and you dissolves (`gameplay/camera/see_through.gd`).
 Tap the minimap for the big map; tap a pin to set a waypoint. Arrow priority: job or errand, then your waypoint, then the story.
-Android Back closes only the top layer (`UIKit.OVERLAY_GROUP`), and leaves the game from the title.
+Android Back closes only the top layer (`UIKit.OVERLAY_GROUP`), opens the menu while playing, and leaves the game from the title.
+The road chevrons lead wherever the arrow points (job, waypoint or story), in the right-hand lane.
 
 ## Physics
 `gameplay/common/prop_physics.gd` (`PropPhysics`), fed by `TownDecor.props / bushes / critters`.
@@ -71,6 +73,10 @@ Jobs (driving): parcel, taxi, tow, icecream, fire, patrol, bus, farm, haul, crui
 Errands (on foot): stock, load, van, roundup, deliver, chop, defend. `gameplay/onfoot/errands.gd`, `data/errands.json`.
 Collectibles: 40 stamps, 10 postcards, 50 Squishies. Garage: 42 vehicles, 5 of them stamp prizes, 9 given by the story.
 
+Job pay rises 6% per Town Level (`LEVEL_PAY`; at 8% coins pile up with nothing to buy). A gold star allows one bump; timed jobs show the
+time to beat. Town spots are where a *car* stops: people and piles go to `Errands.pavement_spot()`.
+Saves: written to `.tmp`, swapped in, previous one kept as `save.json.bak`; a damaged save falls back to it.
+
 ## Presentation
 Cream `#FFF4E0`, peach `#FFB86B`, coral `#FF7A6B`, teal `#3AA6A0`, ink `#2D3142`. Fredoka, Nunito, and Patrick Hand for Walter.
 Music: CC0 lo-fi (`assets/audio/music/CREDITS.txt`), one playlist per district plus one for night (`HUD.PLAYLISTS`).
@@ -82,5 +88,6 @@ Every push to `main` runs the tests, then publishes a signed APK as a GitHub Rel
     godot --headless --path . --fixed-fps 30 res://gameplay/tests/OnFootTest.tscn    # errands, defence, the house
     STORY=1 godot --headless --path . --fixed-fps 60 res://gameplay/tests/StoryTest.tscn   # the whole story
     godot --headless --path . --fixed-fps 60 res://gameplay/tests/ClipTest.tscn      # nothing is walk-through
+    godot --headless --path . --fixed-fps 60 res://gameplay/tests/PolishTest.tscn    # two-thumb buttons, reverse, saves, pay
     godot --headless --path . --fixed-fps 30 res://tools/qa/OverflowAudit.tscn       # text that doesn't fit
     OUT=/tmp/tour tools/qa/tour.sh                                                   # a picture of every screen

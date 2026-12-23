@@ -46,6 +46,8 @@ var _touch_index := -1
 var _touch_start := Vector2.ZERO
 var _touch_pos := Vector2.ZERO
 var _touch_steer := 0.0
+var _held_index := -1
+var back_steer := 0.0                # thumb slid sideways on the Back button (HUD)
 
 # visuals
 var _pitch := 0.0
@@ -182,6 +184,8 @@ func _update_reverse_beeper() -> void:
 
 # ------------------------------------------------------------------ input
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and (event.pressed or event.index == _held_index):
+		_held_index = -1
 	if not input_enabled:
 		return
 	if event is InputEventScreenTouch:
@@ -193,9 +197,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif not event.pressed and event.index == _touch_index:
 			_touch_index = -1
 			_touch_steer = 0.0
+	elif event is InputEventScreenDrag and _touch_index == -1 and event.index == _held_index:
+		# this thumb was driving before a photo took the wheel, and it's still down: carry on with it
+		_held_index = -1
+		_touch_index = event.index
+		_touch_start = event.position
+		_touch_pos = event.position
+		_touch_steer = 0.0
 	elif event is InputEventScreenDrag and event.index == _touch_index:
 		_touch_pos = event.position
-		var full := FULL_LOCK * float(Game.settings.get("steer_sensitivity", 1.0))
+		var full := FULL_LOCK / maxf(float(Game.settings.get("steer_sensitivity", 1.0)), 0.3)     # more sensitive = less travel
 		full = maxf(full, DEAD_ZONE + 20.0)
 		var dx := _touch_pos.x - _touch_start.x
 		# Floating anchor: never make the thumb travel past full lock to come back.
@@ -208,8 +219,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_UNPAUSED:
 		release_touch()
+		_held_index = -1
 
 func release_touch() -> void:
+	_held_index = _touch_index
 	_touch_index = -1
 	_touch_steer = 0.0
 
@@ -237,6 +250,10 @@ func _physics_process(delta: float) -> void:
 		if absf(ks) > 0.01:
 			want_steer = ks
 		want_reverse = Input.is_action_pressed("reverse")
+		if want_reverse:                 # Back beats the gas, and you can steer while you back out
+			want_throttle = 0.0
+			if _touch_index == -1 and absf(ks) < 0.01:
+				want_steer = back_steer
 		want_brake = Input.is_action_pressed("brake")
 		if Input.is_action_just_pressed("horn"):
 			honk()
@@ -270,6 +287,8 @@ func _drive(delta: float, want_throttle: float, want_steer: float, want_brake: b
 		reversing = speed < -0.3
 	elif want_throttle > 0.0:
 		target = max_speed * want_throttle
+		if not model.is_bike:            # ease off by itself in a hard turn, so junctions can be made
+			target *= lerpf(1.0, 0.6, clampf((absf(steer) - 0.45) / 0.55, 0.0, 1.0))
 		if speed < -0.3:
 			speed = move_toward(speed, 0.0, 14.0 * delta)
 			braking = true
@@ -278,7 +297,7 @@ func _drive(delta: float, want_throttle: float, want_steer: float, want_brake: b
 			var curve := 1.0 - 0.75 * t * t        # gentle top end
 			speed = minf(target, speed + accel * curve * delta)
 		else:
-			speed = move_toward(speed, target, 3.0 * delta)
+			speed = move_toward(speed, target, 12.0 * delta)
 	else:
 		# lift: brake firmly to a stop (letting go of the screen should feel like stopping)
 		var dec := 9.0 + absf(speed) * 0.3
@@ -318,7 +337,7 @@ func _drive(delta: float, want_throttle: float, want_steer: float, want_brake: b
 	# --- planar velocity with a touch of slip
 	var desired := fwd * speed
 	var grip := 9.0 if not model.is_bike else 12.0
-	grip = lerpf(grip, 1.6, drift)           # sliding: momentum carries on while the car points into the turn
+	grip = lerpf(grip, 3.5, drift)           # sliding: momentum carries on while the car points into the turn
 	planar_vel = planar_vel.lerp(desired, 1.0 - exp(-grip * delta))
 	var slip := 0.0
 	if planar_vel.length() > 2.0:

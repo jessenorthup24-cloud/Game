@@ -140,13 +140,18 @@ func _physics_process(delta: float) -> void:
 			_collect_sticker(id)
 	for id in _views.keys():
 		var v: Dictionary = _views[id]
-		if GP.flat_dist(v.node.global_position, pp) < VIEW_RADIUS and player.kmh < 40.0:
+		if GP.flat_dist(v.node.global_position, pp) < VIEW_RADIUS and player.kmh < 40.0 and not _on_a_job():
 			_take_photo(id)
 			return
 	_check_t -= delta
 	if _check_t <= 0.0:
 		_check_t = 0.2
 		_check_poi(pp)
+
+## Photos take the wheel for a moment: not in the middle of a job. The spot will still be there after.
+func _on_a_job() -> bool:
+	var jm: Variant = get_parent().get("jobs")
+	return jm != null and not jm.active.is_empty()
 
 func _check_poi(pp: Vector3) -> void:
 	var kind := ""

@@ -24,6 +24,7 @@ var face_target: Variant = null
 var cam_yaw := 0.0               # CameraRig keeps this at the way it faces
 var look_dx := 0.0               # sideways drag of a second finger, px; CameraRig takes it
 var cam_zoom := 1.0              # the follow camera pulls back for wider activities (defending)
+var cam_turn := 1.0              # how eagerly the camera turns with you (calmer on back-and-forth errands)
 var cam_lead := Vector3.ZERO     # look this way a bit (towards the zombies), m/s-ish like velocity
 var shove := Vector3.ZERO        # knockback (a zombie's swat), decays quickly
 var _dust_t := 0.0

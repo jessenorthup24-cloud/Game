@@ -202,7 +202,7 @@ static func warm_traffic_pool(count := 10) -> void:
 	for id in ids.slice(0, count):
 		var path: String = _catalog[id].scene
 		if ResourceLoader.exists(path):
-			ResourceLoader.load_threaded_request(path, "PackedScene", true)
+			ResourceLoader.load_threaded_request(path, "PackedScene")
 			_pool_requested.append(id)
 
 ## Ambient model ids whose scenes have finished loading (safe to instance without a hitch).

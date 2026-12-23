@@ -206,16 +206,28 @@ func music(track: String) -> void:
 	_playlist.clear()
 	_crossfade_music(track)
 
-func playlist(tracks: Array) -> void:
+## `now` false: let the song that's playing finish first (a new district, nightfall).
+func playlist(tracks: Array, now := true) -> void:
 	if tracks.is_empty():
 		music("")
 		return
 	_playlist = tracks.duplicate()
 	if _playlist.has(_music_current):
 		_playlist_i = _playlist.find(_music_current)
+		_let_it_end()
+		return
+	if not now and _music_current != "" and (_music_a.playing or _music_b.playing):
+		_playlist_i = randi() % _playlist.size() - 1          # not always the same opening song
+		_let_it_end()
 		return
 	_playlist_i = 0
 	_crossfade_music(_playlist[0])
+
+## The song that's on now was started on its own (the title) and would loop for ever: let it hand over.
+func _let_it_end() -> void:
+	var s := stream(_music_current)
+	if s is AudioStreamOggVorbis:
+		s.loop = false
 
 func current_music() -> String:
 	return _music_current

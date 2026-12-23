@@ -97,6 +97,11 @@ jobs:
         run: |
           tools/qa/ci_test.sh clip ClipTest 60 600 'ALL OK'
 
+      - name: Polish test (controls, saves, buttons)
+        if: steps.secrets.outputs.ok == 'true'
+        run: |
+          tools/qa/ci_test.sh polish PolishTest 60 300 'ALL OK' '^\[polish\]'
+
       - name: Import & export
         if: steps.secrets.outputs.ok == 'true'
         env:

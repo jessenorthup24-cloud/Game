@@ -24,6 +24,8 @@ func run(manager: StoryManager) -> void:
 		main.walker.release_touch()
 	main.traffic.pause_traffic(true)
 	main.peds.pause_crowd(true)
+	main.jobs._set_pins_visible(false)          # no job pins or camera rings in the picture tonight
+	main.pickups.visible = false
 	if main.hud:
 		main.hud.set_hud_hidden(true)
 	Audio.music("lofi_chill_lofi")
@@ -81,6 +83,8 @@ func run(manager: StoryManager) -> void:
 	if main.walker:
 		main.walker.input_enabled = true
 	main.traffic.pause_traffic(false)
+	main.jobs._set_pins_visible(true)
+	main.pickups.visible = true
 	main.peds.pause_crowd(false)
 	if main.hud:
 		main.hud.set_hud_hidden(false)

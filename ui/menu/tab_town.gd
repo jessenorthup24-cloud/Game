@@ -5,12 +5,35 @@ func refresh() -> void:
 	clear()
 	if Game.tutorial_step == 6:   # HUD T_RESTORE: first project
 		list.add_child(_tutorial_card())
+	var ready := _ready_to_restore()
+	if not ready.is_empty():
+		list.add_child(section(ready[0]))
+		for r in ready[1]:
+			list.add_child(_project(r))
 	list.add_child(_summary())
 	list.add_child(section("Nan's House"))
 	list.add_child(_mansion_card())
 	for d in Game.table("districts"):
 		list.add_child(_district(d))
 	stagger()
+
+## What you probably came for, on top: the story's project, then up to three you can pay for right now.
+## [heading, rows] or [].
+func _ready_to_restore() -> Array:
+	var rows := []
+	var story := ""
+	var sm: Node = get_tree().get_first_node_in_group("story")
+	if sm:
+		var s: Dictionary = sm.step()
+		if s.get("type", "") == "restore" and not Game.is_restored(str(s.site)):
+			story = str(s.site)
+			rows.append(Game.find_row("restorations", story))
+	for r in Game.table("restorations"):
+		if rows.size() < 3 and r.id != story and not Game.is_restored(r.id) and Game.is_district_unlocked(r.get("district", "")) and Game.can_afford(int(r.get("cost", 0))):
+			rows.append(r)
+	if rows.is_empty():
+		return []
+	return ["Next in Walter's notebook" if story != "" else "Ready to restore", rows if story == "" else rows.slice(0, 1)]
 
 func _summary() -> Control:
 	var p := UIKit.panel("Card")
@@ -92,6 +115,8 @@ func _district(d: Dictionary) -> Control:
 		m.add_child(teaser)
 		v.add_child(m)
 		return v
+	if done == projects.size():
+		return v                 # all done: the crowned header says it, no need for six ticked cards
 	for r in projects:
 		v.add_child(_project(r))
 	return v
@@ -132,13 +157,20 @@ func _project(r: Dictionary) -> Control:
 func _on_restore(id: String) -> void:
 	var cost := Game.restoration_cost(id)
 	if not Game.can_afford(cost):
-		Events.toast.emit("You need %s more coins. A few more jobs!" % UIKit.fmt(cost - Game.coins), "coin")
+		_say("You need %s more coins. A few more jobs!" % UIKit.fmt(cost - Game.coins))
 		_shake_coins()
 		return
 	if menu and menu.has_method("close_then"):
 		menu.close_then(func() -> void: UIKit.restore_project(id, self))
 	else:
 		UIKit.restore_project(id, self)
+
+## (the HUD's toasts are hidden behind the menu)
+func _say(text: String) -> void:
+	if menu and menu.has_method("notify"):
+		menu.notify(text)
+	else:
+		Events.toast.emit(text, "coin")
 
 func _shake_coins() -> void:
 	if menu and menu.get("_coins"):
@@ -156,7 +188,7 @@ func _tutorial_card() -> Control:
 	p.add_theme_stylebox_override("panel", sb)
 	var h := UIKit.hbox(18)
 	h.add_child(UIKit.icon_rect("home", 84, "color"))
-	var l := UIKit.label("Restore a project you can afford: tap its Restore button. Each project wakes up part of town and gives Town Spirit for your level.", "Light", HORIZONTAL_ALIGNMENT_LEFT, true)
+	var l := UIKit.label("Tap Restore to bring it back to life. Every project wakes up a bit of town.", "Light", HORIZONTAL_ALIGNMENT_LEFT, true)
 	l.add_theme_font_size_override("font_size", 30)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(l)
@@ -214,7 +246,7 @@ func _on_build_mansion() -> void:
 	var n := Game.mansion_next()
 	var cost := int(n.get("cost", 0))
 	if not Game.can_afford(cost):
-		Events.toast.emit("You need %s more coins for the %s." % [UIKit.fmt(cost - Game.coins), str(n.get("name", "")).to_lower()], "coin")
+		_say("You need %s more coins for the %s." % [UIKit.fmt(cost - Game.coins), str(n.get("name", "")).to_lower()])
 		_shake_coins()
 		return
 	var go := func() -> void:

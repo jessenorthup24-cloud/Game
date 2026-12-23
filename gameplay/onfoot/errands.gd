@@ -127,10 +127,12 @@ func _spot_taken(p: Vector3) -> bool:
 func _spawn_giver(t: Dictionary, sp: Dictionary) -> void:
 	var npc := Citizen.make(absi(hash(str(t.giver))), 1.0, "", str(t.get("stem", "")))
 	add_child(npc)
-	var pos: Vector3 = sp.pos
+	var pos := pavement_spot(sp)
 	npc.global_position = pos
 	npc.be_solid()
 	npc.rotation.y = float(sp.get("yaw", 0.0))
+	if main.jobs and str(t.id) == story_errand:
+		main.jobs.clear_story_giver.call_deferred()
 	var bubble := Label3D.new()
 	bubble.text = "!"
 	bubble.font_size = 160
@@ -216,7 +218,7 @@ func _update_interact() -> void:
 	var label := ""
 	_talk_target = null
 	var busy_fighting: bool = not active.is_empty() and active.kind == "defend"
-	if w and _held.is_empty() and not busy_fighting:
+	if w and _held.is_empty() and not busy_fighting and w.input_enabled:
 		var best := TALK_RANGE
 		for id in givers:
 			var d: float = GP.flat_dist(givers[id].pos, w.global_position)
@@ -225,7 +227,7 @@ func _update_interact() -> void:
 				kind = "talk"
 				label = "Talk to %s" % str(givers[id].tpl.giver).get_slice(" the ", 0)
 				_talk_target = id
-		if kind == "" and main.peds:
+		if kind == "" and main.peds and active.is_empty():       # no small talk in the middle of an errand
 			var bd := CHAT_RANGE
 			for b in main.peds.beans:
 				if is_instance_valid(b.node) and GP.flat_dist(b.node.global_position, w.global_position) < bd:
@@ -264,6 +266,9 @@ func _talk(id: String) -> void:
 	if main.jobs and not main.jobs.active.is_empty():
 		Events.dialog.emit(t.giver, "Finish your %s first, then come and see me!" % str(main.jobs.active.get("title", "job")), ["OK"], func(_i): pass)
 		return
+	if id == story_errand:               # you've just talked it through in the story: straight to work
+		_start(id)
+		return
 	var reward := "\n+%d coins, +%d XP. Be quick for a tip!" % [_coins(t), _xp(t)]
 	Events.dialog.emit(t.giver, str(t.ask) + reward, ["Sure, I'll help!", "Maybe later"], func(i: int) -> void:
 		if i == 0 and givers.has(id):
@@ -275,11 +280,25 @@ func _chat(b: Dictionary) -> void:
 	b.wait = maxf(float(b.get("wait", 0.0)), 3.5)
 	if n.has_method("cheer"):
 		n.cheer()
-	var lines: Array = (Game.data.get("chatter", {}) as Dictionary).get(GP.district_at(n.global_position), [])
-	if lines.is_empty():
-		lines = ["Hello there!"]
-	Events.dialog.emit("Neighbor", str(lines[randi() % lines.size()]), ["Bye!"], func(_i): pass)
+	var lines := _chatter(GP.district_at(n.global_position))
+	_chat_i = (_chat_i + 1 + randi() % maxi(1, lines.size() - 1)) % lines.size()      # never the same line twice running
+	_say(str(lines[_chat_i]), 3.5, n)
+	UIKit.play("pop")
 	Game.add_stat("chats")
+
+## What people in a district say. Once something's been fixed they talk about that instead ("after").
+var _chat_i := 0
+func _chatter(d: String) -> Array:
+	var all: Dictionary = Game.data.get("chatter", {})
+	var lines: Array = (all.get(d, ["Hello there!"]) as Array).duplicate()
+	var after: Dictionary = all.get("after", {})
+	for id in after:
+		var row: Array = after[id]              # [district, new line, old line it replaces]
+		if str(row[0]) == d and (Game.is_restored(id) if id != "mansion" else Game.mansion_stage > 0):
+			lines.append(row[1])
+			for k in range(2, row.size()):
+				lines.erase(row[k])
+	return lines
 
 func _coins(t: Dictionary) -> int:
 	return int(round(float(t.get("coins", 60)) * (1.0 + 0.04 * (Game.level - 1)) / 5.0) * 5)
@@ -315,6 +334,24 @@ func _off_road(p: Vector3, margin := 0.5) -> bool:
 	if main == null or main.town == null or main.town.roads == null:
 		return true
 	return main.town.roads.distance_to_road(Vector2(p.x, p.z)) > margin
+
+## Town spots are where a car stops, so they're on the tarmac. People wait on the pavement beside them:
+## step from the spot toward its building (or just away from the road) until we're clear of the kerb.
+func pavement_spot(sp: Dictionary) -> Vector3:
+	var p: Vector3 = sp.pos
+	var road := GP.nearest_road(p)
+	var dir := p - road
+	if sp.get("building") is Vector3:
+		dir = (sp.building as Vector3) - p
+	dir.y = 0.0
+	if dir.length() < 0.3:
+		return p
+	dir = dir.normalized()
+	for i in 12:
+		if _off_road(p, 1.3):
+			break
+		p += dir * 0.4
+	return p
 
 func _ground(p: Vector3, y: float) -> Vector3:
 	return Vector3(p.x, y, p.z)
@@ -555,8 +592,11 @@ func _setup_roundup() -> void:
 	var into: Vector3 = active.into
 	var along: Vector3 = active.along
 	var yaw := atan2(-into.x, -into.z) + PI       # opening (+Z) faces the pavement
-	var c := _first_free([gp + into * 3.2 + along * 3.0, gp + into * 3.2 - along * 3.0, gp + along * 4.0, gp - along * 4.0,
-		gp + into * 4.5], Vector3(1.7, 0.5, 1.7), yaw)
+	var cands := []
+	for k in [0.6, 1.8, 3.2, 4.5]:
+		for m in [3.6, -3.6, 6.0, -6.0, 9.0, -9.0]:
+			cands.append(gp + into * k + along * m)
+	var c := _first_free(cands, Vector3(1.7, 0.5, 1.7), yaw)
 	c.y = gp.y
 	var pen := ErrandProps.pen()
 	add_child(pen)
@@ -565,8 +605,7 @@ func _setup_roundup() -> void:
 	active.props.append(pen)
 	active.pen = pen
 	_solid_prop(pen, [[Vector3(0, 0.4, -1.6), Vector3(3.2, 0.8, 0.12)], [Vector3(-1.6, 0.4, 0), Vector3(0.12, 0.8, 3.2)],
-		[Vector3(1.6, 0.4, 0), Vector3(0.12, 0.8, 3.2)], [Vector3(-1.12, 0.4, 1.6), Vector3(0.96, 0.8, 0.12)],
-		[Vector3(1.12, 0.4, 1.6), Vector3(0.96, 0.8, 0.12)]])
+		[Vector3(1.6, 0.4, 0), Vector3(0.12, 0.8, 3.2)], [Vector3(0, 0.4, 1.6), Vector3(3.2, 0.8, 0.12)]])
 	active.drop = c
 	active.animals = []
 	var kind: String = str(active.tpl.get("animal", "chicken"))
@@ -739,16 +778,17 @@ func _announce(quiet := false) -> void:
 		return
 	var t: Dictionary = active.tpl
 	if active.kind == "defend":
-		var dtext: String = (active.job as DefendJob).objective_text()
+		var job := active.job as DefendJob
+		var dtext: String = job.objective_text()
 		if quiet:
 			Events.objective_tick.emit(dtext)
 		else:
 			Events.objective_changed.emit(dtext, "shield-check")
-		Events.nav_target_changed.emit(null)
+		Events.nav_target_changed.emit(job.goal_point() if job.zombies_about() else null)
 		return
 	var left := float(active.par) - (_t - float(active.t0))
-	var tip := "   tip %d:%02d" % [int(left) / 60, int(left) % 60] if left > 0.0 else ""
-	var text := "%s  %d / %d %s%s" % [str(t.get("title", t.giver)), active.count, active.total, _noun(active.total), tip]
+	var tip := "  ·  tip %d:%02d" % [int(left) / 60, int(left) % 60] if left > 0.0 else ""
+	var text := "%s\n%d of %d %s%s" % [str(t.get("title", t.giver)), active.count, active.total, _noun(active.total), tip]
 	if quiet:
 		Events.objective_tick.emit(text)
 	else:
@@ -870,8 +910,8 @@ func _update_arrow() -> void:
 	_arrow.rotation.y = _t * 2.0
 
 # ------------------------------------------------------------------ the giver talks
-func _say(text: String, secs := 2.4) -> void:
-	var npc: Node3D = active.get("giver")
+func _say(text: String, secs := 2.4, who: Node3D = null) -> void:
+	var npc: Node3D = who if who else active.get("giver")
 	if npc == null or not is_instance_valid(npc):
 		return
 	var old: Node = npc.get_node_or_null("Say")
@@ -880,16 +920,17 @@ func _say(text: String, secs := 2.4) -> void:
 	var l := Label3D.new()
 	l.name = "Say"
 	l.text = text
-	l.font_size = 72
+	l.font_size = 72 if text.length() < 34 else 54
 	l.outline_size = 22
-	l.pixel_size = 0.006
+	l.pixel_size = 0.006 / maxf(npc.scale.x, 0.5)          # same size on everybody
 	l.modulate = Color("#fffaf0")
 	l.outline_modulate = Color("#2d3142")
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
-	l.width = 420
+	l.width = 520
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.position = Vector3(0, 2.35, 0)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM       # more lines grow up, not down over their face
+	l.position = Vector3(0, 2.05, 0)
 	npc.add_child(l)
 	l.scale = Vector3.ONE * 0.3
 	var tw := l.create_tween()
@@ -924,8 +965,7 @@ func _tick_errand(delta: float) -> void:
 	var me := GP.actor_pos(main.player)
 	var give_up := 70.0 if active.kind == "defend" else GIVE_UP_RANGE
 	if not active.done and GP.flat_dist(me, active.giver_pos) > give_up:
-		Events.toast.emit("%s will finish up another day." % active.tpl.giver.get_slice(" ", 0), "retry")
-		_end(false)
+		give_up()
 		return
 	active.say_t = float(active.say_t) - delta
 	if int(_t * 2.0) != int((_t - delta) * 2.0):
@@ -945,7 +985,14 @@ func _tick_errand(delta: float) -> void:
 			if w.tool_id != str(active.tpl.get("blaster", "popper")):
 				w.equip(str(active.tpl.get("blaster", "popper")))
 			w.cam_zoom = 1.3      # pulled in a little: it's tense
-		_: _tick_carry(w)
+		_:
+			# short trips back and forth: a wider, calmer view that leans toward where you're headed
+			w.cam_zoom = 1.2
+			w.cam_turn = 0.4
+			var g: Variant = goal_point()
+			var lead := ((g as Vector3) - w.global_position).limit_length(12.0) if g != null else Vector3.ZERO
+			w.cam_lead = w.cam_lead.lerp(Vector3(lead.x, 0, lead.z), 1.0 - exp(-3.0 * delta))
+			_tick_carry(w)
 
 func _tick_carry(w: PlayerWalker) -> void:
 	var cap := _cap()
@@ -1102,7 +1149,7 @@ func _tick_roundup(w: PlayerWalker) -> void:
 				_say(["Gotcha!", "Got one!", "Nice catch!"][randi() % 3], 1.4)
 				_announce()
 				break
-	elif GP.flat_dist(w.global_position, active.drop) < 2.3:
+	elif GP.flat_dist(w.global_position, active.drop) < 2.9:         # over the fence they go
 		var items := _release_all(w)
 		for b in items:
 			var a := _animal_for(b)
@@ -1256,7 +1303,10 @@ func _complete() -> void:
 		var pay := "+%d coins, +%d XP" % [c, x]
 		if tip > 0:
 			pay += "\nSpeedy tip: +%d coins!" % tip
-		Events.dialog.emit(t.giver, str(t.thanks) + "\n" + pay, ["You're welcome!"], func(_i): pass)
+		if str(t.id) == story_errand:                # the story does the thanking
+			Events.toast.emit(pay.replace("\n", "  "), "coin")
+		else:
+			Events.dialog.emit(t.giver, str(t.thanks) + "\n" + pay, ["You're welcome!"], func(_i): pass)
 		_end(true))
 
 ## Tailgate up, horn, and away it goes down the road with your work on the back.
@@ -1316,6 +1366,13 @@ func _happy_animals() -> void:
 			tw.tween_property(b, "position:y", b.position.y, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	VehicleFX.sparkle(self, (active.drop as Vector3) + Vector3.UP * 1.0, Color(1.0, 0.55, 0.65), 28)
 
+## The X on the banner. No hard feelings: they'll be back at it in a minute.
+func give_up() -> void:
+	if active.is_empty() or active.done:
+		return
+	Events.toast.emit("%s will finish up another day." % str(active.tpl.giver).get_slice(" the ", 0), "retry")
+	_end(false)
+
 func _end(done: bool) -> void:
 	var t: Dictionary = active.tpl
 	cooldown[t.id] = COOLDOWN if done else 60.0
@@ -1328,6 +1385,8 @@ func _end(done: bool) -> void:
 	if w:
 		w.unequip()
 		w.cam_zoom = 1.0
+		w.cam_turn = 1.0
+		w.cam_lead = Vector3.ZERO
 	var job: Node = active.get("job")
 	if job and is_instance_valid(job):
 		job.cleanup()

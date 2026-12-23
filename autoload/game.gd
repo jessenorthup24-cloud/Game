@@ -59,6 +59,9 @@ const VIEWPOINT_XP := 30
 var wishes_mgr: Node = null
 var persist := true                   # tests set false so they never touch the real save
 
+var quiet_levels := false             # the story is topping up the level: no banner per level (reach_level)
+var story_skip: Array = []            # chapter 1 was re-ordered in v1.0.19: steps an older save already did
+var _loaded_ok := false               # this session read or wrote a good save, so it may be copied to .bak
 var _save_timer: float = 0.0
 var _dirty := false
 
@@ -368,6 +371,7 @@ func save_game() -> void:
 		"photos": photos, "wishes": wishes, "stats": stats, "settings": settings,
 		"first_run": first_run, "tutorial_step": tutorial_step, "seen_howto": seen_howto,
 		"mansion_stage": mansion_stage, "plushies": plushies,
+		"story_id": _story_id(story_step), "story_skip": story_skip,
 		"story_step": story_step, "story_seen": story_seen, "story_count": story_count,
 	}
 	var f := FileAccess.open(SAVE_PATH + ".tmp", FileAccess.WRITE)
@@ -375,21 +379,42 @@ func save_game() -> void:
 		return
 	f.store_string(JSON.stringify(d))
 	f.close()
+	if _loaded_ok and FileAccess.file_exists(SAVE_PATH):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE_PATH), ProjectSettings.globalize_path(SAVE_PATH + ".bak"))
+	_loaded_ok = true
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE_PATH + ".tmp"), ProjectSettings.globalize_path(SAVE_PATH))
 	_dirty = false
 	_save_timer = 0.0
 
+func _read_save(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		return null
+	var js := JSON.new()
+	if js.parse(FileAccess.get_file_as_string(path)) != OK or not js.data is Dictionary:
+		return null
+	return js.data
+
+func _list(d: Dictionary, key: String) -> Array:
+	return d[key] if d.get(key) is Array else []
+
+func _dict(d: Dictionary, key: String) -> Dictionary:
+	return d[key] if d.get(key) is Dictionary else {}
+
 func load_game() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
-		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-	if not d is Dictionary:
-		return
+	var d: Variant = _read_save(SAVE_PATH)
+	if d == null:
+		# a damaged save never silently wipes a town: use the copy from the save before it
+		if FileAccess.file_exists(SAVE_PATH):
+			DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE_PATH), ProjectSettings.globalize_path(SAVE_PATH.get_basename() + ".bad.json"))
+		d = _read_save(SAVE_PATH + ".bak")
+		if d == null:
+			return
+	_loaded_ok = true
 	coins = int(d.get("coins", coins)); xp = int(d.get("xp", 0)); level = int(d.get("level", 1))
-	current_vehicle = d.get("current_vehicle", ""); unlocked_vehicles = d.get("unlocked_vehicles", [])
-	restorations = d.get("restorations", []); collectibles = d.get("collectibles", [])
-	viewpoints = d.get("viewpoints", []); photos = d.get("photos", []); wishes = d.get("wishes", {})
-	stats.merge(d.get("stats", {}), true); settings.merge(d.get("settings", {}), true)
+	current_vehicle = str(d.get("current_vehicle", "")); unlocked_vehicles = _list(d, "unlocked_vehicles")
+	restorations = _list(d, "restorations"); collectibles = _list(d, "collectibles")
+	viewpoints = _list(d, "viewpoints"); photos = _list(d, "photos"); wishes = _dict(d, "wishes")
+	stats.merge(_dict(d, "stats"), true); settings.merge(_dict(d, "settings"), true)
 	first_run = d.get("first_run", false)
 	tutorial_step = int(d.get("tutorial_step", 99 if not first_run else 0))
 	seen_howto = bool(d.get("seen_howto", false))
@@ -397,12 +422,42 @@ func load_game() -> void:
 	story_step = maxi(int(d.get("story_step", 0)), 0)
 	story_seen = bool(d.get("story_seen", false))
 	story_count = int(d.get("story_count", 0))
-	plushies = d.get("plushies", [])
+	plushies = _list(d, "plushies")
+	story_skip = _list(d, "story_skip")
+	_place_in_story(str(d.get("story_id", "")))
 	if int(d.get("v", 1)) < 2:
 		xp = int(round(xp * 2.2))           # same place on the longer v1.1 level curve
 	level = clampi(level, 1, max_level())
 
+const OLD_CHAPTER_1 := ["c1_mo", "c1_parcel", "c1_fountain", "c1_pat", "c1_flour", "c1_bakery", "c1_van", "c1_penny",
+	"c1_iris", "c1_view", "c1_taxi", "c1_juniper", "c1_ike", "c1_defend", "c1_clock", "c1_end"]
+
+func _story_id(i: int) -> String:
+	var st: Array = (data.get("story", {}) as Dictionary).get("steps", [])
+	return str(st[i].id) if i >= 0 and i < st.size() else ""
+
+## Saves remember the step by name, so the script can be re-ordered. Saves from before that hold only a
+## number in the old order: find the first step they haven't done, and skip the ones they have.
+func _place_in_story(id: String) -> void:
+	var st: Array = (data.get("story", {}) as Dictionary).get("steps", [])
+	if id == "" and story_step < OLD_CHAPTER_1.size() and story_step > 0:
+		var was: String = OLD_CHAPTER_1[story_step]
+		story_skip = OLD_CHAPTER_1.slice(0, story_step)
+		var i := 0
+		while i < st.size() and story_skip.has(st[i].id):
+			i += 1
+		if i < st.size() and st[i].id != was:
+			story_seen = false
+			story_count = 0
+		story_step = i
+	elif id != "" and id != _story_id(story_step):
+		for i in st.size():
+			if st[i].id == id:
+				story_step = i
+
 func reset_save() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH + ".bak"))
+	story_skip = []
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	var keep_settings := settings.duplicate()
 	coins = 150; xp = 0; level = 1; current_vehicle = ""; unlocked_vehicles = []
@@ -446,7 +501,9 @@ func gift_mansion_stage() -> void:
 ## Top Town Spirit up to at least the start of level `lv` (a finished story chapter opens the next district).
 func reach_level(lv: int) -> void:
 	if level < lv:
+		quiet_levels = true
 		add_xp(maxi(0, xp_for_level(lv) - xp))
+		quiet_levels = false
 
 ## Buy the next mansion stage. Returns "" on success, else why not ("level", "coins", "done").
 func build_mansion_stage() -> String:

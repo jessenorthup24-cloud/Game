@@ -136,7 +136,12 @@ func objective_text() -> String:
 		return title
 	var w := clampi(wave + 1, 1, waves.size())
 	var left := _alive() + to_spawn
-	return "%s  wave %d/%d  %d left  home %d%%" % [title, w, waves.size(), left, int(ceil(hp))]
+	if left <= 0 and wave < 0:
+		return "%s\nGet ready, here they come" % title
+	return "%s\nWave %d/%d  ·  %d left  ·  door %d%%" % [title, w, waves.size(), left, int(ceil(hp))]
+
+func zombies_about() -> bool:
+	return zombies.any(func(z): return z.state == "walk" or z.state == "knock" or z.state == "hit")
 
 func goal_point() -> Variant:
 	var best: Variant = null

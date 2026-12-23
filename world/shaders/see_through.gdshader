@@ -27,7 +27,9 @@ void fragment() {
 		float off = length(VERTEX - you * t) / max(t, 0.05);               // metres from you, on screen
 		float hole = (1.0 - smoothstep(2.2, 3.5, off)) * (1.0 - smoothstep(0.80, 0.90, t));
 		float close = 1.0 - smoothstep(0.42, 0.58, VERTEX.z / min(you.z, -0.1));   // right in the lens
-		float gone = max(hole, close) * see_through_at.w;
+		// never show the dark inside of a building you're standing behind
+		float inside = FRONT_FACING ? 0.0 : 1.0 - smoothstep(0.86, 0.97, t);
+		float gone = max(max(hole, close), inside) * see_through_at.w;
 		float grain = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 		if (gone > grain) {
 			discard;

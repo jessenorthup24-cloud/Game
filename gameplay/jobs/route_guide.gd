@@ -5,6 +5,7 @@ extends Node3D
 const SPACING := 4.5
 const MAX_CHEV := 56
 const SPEED := 6.0
+const LANE := 1.8                 # metres right of the centre line, where traffic goes your way
 
 var player: PlayerVehicle
 var target: Variant = null
@@ -57,7 +58,7 @@ func _ready() -> void:
 
 func set_target(t: Variant, col := Color(1.0, 0.8, 0.35)) -> void:
 	target = t
-	color = col
+	color = col.lerp(Color.WHITE, 0.25)          # reads better on dark asphalt
 	_recalc_t = 0.0
 	if t == null:
 		_route = PackedVector3Array()
@@ -81,6 +82,13 @@ func _process(delta: float) -> void:
 	var d := GP.flat_dist(player.global_position, tpos)
 	_arrow_vis = move_toward(_arrow_vis, 1.0 if d > 9.0 else 0.0, delta * 3.0)
 	_update_arrow(delta)
+
+## Is the arrow by the car up and pointing the way along the roads?
+func leading() -> bool:
+	return target != null and _arrow.visible and _arrow_vis > 0.5 and _route.size() >= 2
+
+func arrow_pos() -> Vector3:
+	return _arrow.global_position
 
 func _off_route() -> bool:
 	if _route.size() < 2:
@@ -142,6 +150,11 @@ func _place_chevrons() -> void:
 		var smp := _sample(s)
 		var p: Vector3 = smp[0]
 		var dir: Vector3 = smp[1]
+		# keep to the right-hand lane, easing back to the middle for the last stretch; look a little
+		# ahead so the line swings round corners instead of jumping
+		var ahead: Vector3 = _sample(s + 4.0)[1]
+		dir = (dir + ahead).normalized() if (dir + ahead).length() > 0.2 else dir
+		p += Vector3(-dir.z, 0, dir.x) * LANE * clampf((_len - s) / 12.0, 0.0, 1.0)
 		var yaw := atan2(-dir.x, -dir.z)
 		var fade := clampf((s - s0 - 5.0) / 8.0, 0.0, 1.0) * clampf((end - s) / 20.0, 0.0, 1.0)
 		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, player.global_position.y + 0.12 if absf(p.y - player.global_position.y) > 3.0 else p.y + 0.12, p.z))

@@ -263,8 +263,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_open and UIKit.is_top_overlay(self):
-		close()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and UIKit.is_top_overlay(self):
+		if is_open:
+			close()
+		elif not get_tree().paused and not StoryScene.is_open() and not CollectReveal.is_busy():
+			open()               # Back while playing: the menu, on whatever page you last had open
 
 # ------------------------------------------------------------------ in-menu feedback
 var _confetti: Confetti

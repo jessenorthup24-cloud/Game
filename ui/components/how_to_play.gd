@@ -64,7 +64,7 @@ func _build_pages() -> Array:
 		{"icon": "touch-hold", "title": "Hold to drive, slide to steer",
 			"body": "Touch and hold anywhere to drive. Slide your thumb left or right to steer, and let go to roll to a stop. Back and Honk are at the bottom right."},
 		{"icon": "location", "title": "Do odd jobs",
-			"body": "Glowing pins around town are jobs. Drive into one, tap Accept, then follow the arrow. Every job pays coins and Town Spirit (the stars that fill your level bar)."},
+			"body": "Glowing pins around town are jobs. Drive into one, tap Let's go!, then follow the arrow. Every job pays coins and Town Spirit (the stars that fill your level bar)."},
 		{"icon": "user", "title": "Hop out and help on foot",
 			"body": "Stop and tap Get out, then drag anywhere to walk (drag far to sprint). Anyone with a ! over their head has an errand: load a truck, stack a delivery, round up runaway hens, or walk a post round. Beat the clock for a tip. Tap Get in near your ride, or Call car if you wandered off."},
 		{"icon": "heart", "title": "Axes, blasters and Squishies",

@@ -4,6 +4,7 @@ extends Control
 
 var target: Variant = null
 var player: Node3D
+var guide: RouteGuide = null     # driving: the arrow in the world follows the roads, so this one steps aside
 var insets := Vector4(24, 300, 24, 330)  # left, top, right, bottom keep-out (set by HUD)
 var _t := 0.0
 var _alpha := 0.0
@@ -46,6 +47,11 @@ func _draw() -> void:
 		if dist > 12.0:
 			_label(p + Vector2(0, -64), "%d m" % int(dist))
 		return
+	if guide and is_instance_valid(guide) and guide.leading():
+		var ap := guide.arrow_pos()
+		if not cam.is_position_behind(ap):
+			_label(cam.unproject_position(ap) + Vector2(0, -58), "%d m" % int(dist))
+			return
 	var center := safe.get_center()
 	var dir := (sp - center)
 	if behind:

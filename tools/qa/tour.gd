@@ -212,6 +212,87 @@ func _ready() -> void:
 			for n in get_tree().root.get_children():
 				if n is StoryScene:
 					n._tap()
+	if _want("polish"):
+		main.player.place_at(Transform3D(Basis(Vector3.UP, 0), Vector3(-35, 0.2, 30)))
+		await _frames(60)
+		GP.set_waypoint(Vector3(35, 0, -78), "the shops")          # road guide without a job
+		main.player.autopilot = func(_d): return {"throttle": 0.7, "steer": 0.0, "brake": false}
+		await _frames(50)
+		await _shot("p_guide")
+		GP.set_waypoint(null, "")
+		main.player.autopilot = func(_d): return {"throttle": 0.0, "steer": 0.0, "brake": false}
+		await _frames(30)
+		for t in ["parcel", "fire", "cruise"]:
+			main.jobs.force_types = [t]
+			for o in main.jobs.offers.duplicate():
+				main.jobs._remove_offer(o.id)
+			var o: Dictionary = main.jobs._make_offer(t)
+			if o.is_empty():
+				continue
+			main.jobs._add_offer(o)
+			main.player.place_at(Transform3D(Basis(Vector3.UP, 0), GP.nearest_road(o.pos) + Vector3.UP * 0.2))
+			main.cam.set_target(main.player, true)
+			await _frames(40)
+			await _shot("p_offer_" + t)
+			main.jobs.accept(o.id)
+			await _frames(70)
+			await _shot("p_job_" + t)
+			main.jobs.active.bumps = 3 if t == "parcel" else 0
+			main.jobs._finish()
+			await _frames(35)
+			await _shot("p_done_" + t)
+			await _frames(110)
+		main.jobs.force_types = []
+		Game.add_xp(Game.xp_for_level(Game.level + 1) - Game.xp)
+		await _frames(40)
+		await _shot("p_level")
+		await _frames(130)
+	if _want("polish2"):
+		main.player.place_at(Transform3D(Basis(Vector3.UP, 0), Vector3(-35, 0.2, 30)))
+		main.player.autopilot = func(_d): return {"throttle": 0.0, "steer": 0.0, "brake": false}
+		await _frames(30)
+		main.get_out()
+		for id in (OS.get_environment("ERRANDS").split(",") if OS.get_environment("ERRANDS") != "" else ["stock_shop", "post_sort", "square_firewood", "hen_roundup", "defend_square"]):
+			if not main.errands.active.is_empty():
+				main.errands.give_up()
+				await _frames(20)
+			main.errands.force_giver(id, main.walker.global_position)
+			main.walker.global_position = main.errands.givers[id].pos + Vector3(1.4, 0.3, 1.0)
+			await _frames(40)
+			await _shot("p_talk_" + id)
+			main.errands._start(id)
+			await _frames(70 if id != "defend_square" else 260)
+			await _shot("p_do_" + id)
+		main.errands.give_up()
+		await _frames(30)
+		var hello: Dictionary = {}
+		for k in 40:
+			await _frames(10)
+			if not main.peds.beans.is_empty():
+				hello = main.peds.beans[0]
+				break
+		if not hello.is_empty():
+			main.walker.global_position = hello.node.global_position + Vector3(1.4, 0.3, 0)
+			await _frames(20)
+			main.errands._chat(hello)
+			await _frames(25)
+			await _shot("p_chat")
+		main.get_in()
+		for tab in ["town", "garage", "settings"]:
+			Events.request_open_menu.emit(tab)
+			await _frames(40)
+			await _shot("p_menu_" + tab)
+			if tab == "town":
+				main.menu._page("town")._say("You need 300 more coins. A few more jobs!")
+				await _frames(20)
+				await _shot("p_menu_say")
+			if tab == "garage":
+				main.menu._page("garage").mode = "shop"
+				main.menu._page("garage").refresh()
+				await _frames(20)
+				await _shot("p_menu_showroom")
+		main.menu.close()
+		await _frames(20)
 	if _want("walk"):
 		# the walking camera: open lawn, by a shop, behind a house, under trees; ahead, sideways, back
 		main.town.set_time_of_day(0.45)

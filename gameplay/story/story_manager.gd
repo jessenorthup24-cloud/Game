@@ -36,6 +36,25 @@ func setup(m: Node) -> void:
 	Events.errand_completed.connect(func(id: String) -> void: _count("errand", id))
 	Events.restoration_completed.connect(func(id: String) -> void: _thank(id))
 	Events.mansion_stage_built.connect(func(n: int) -> void: _thank("m%02d" % n))
+	Events.on_foot_changed.connect(_back_in_the_car)
+
+## The last errand left you on foot and this step wants another vehicle: swap it as you get back in.
+func _back_in_the_car(on: bool) -> void:
+	if on or not enabled() or not Game.story_seen or busy or not needs_vehicle(step()):
+		return
+	await get_tree().create_timer(0.5).timeout
+	if not GP.on_foot and needs_vehicle(step()):
+		Events.request_switch_vehicle.emit(_vehicle_for(step()))
+
+func _vehicle_for(s: Dictionary) -> String:
+	var v := str(s.get("vehicle", ""))
+	return v if v != "" and Game.is_vehicle_unlocked(v) else "ladybug"
+
+## In the car, right beside the errand's giver?
+func parked_by_giver() -> bool:
+	var s := step()
+	return s.get("type", "") == "errand" and Game.story_seen and not busy and not GP.on_foot and target is Vector3 \
+		and GP.flat_dist(target, main.player.global_position) < 22.0
 
 # ------------------------------------------------------------------ where are we
 func step() -> Dictionary:
@@ -130,7 +149,11 @@ func _open_step(s: Dictionary) -> void:
 	var prev: Dictionary = steps[Game.story_step - 1] if Game.story_step > 0 else {}
 	if prev.is_empty() or int(prev.chapter) != int(s.chapter):
 		await StoryScene.chapter(self, int(s.chapter))
-	await StoryScene.play(self, s.before)
+	# an older town may have this fixed already: Walter's page still counts, "please fix it" doesn't
+	var done_already: bool = str(s.type) in ["restore", "viewpoint", "plush", "stamps"] and satisfied(s)
+	var lines: Array = s.before.filter(func(l): return l[0] == "walter") if done_already else s.before
+	if not lines.is_empty():
+		await StoryScene.play(self, lines)
 	Game.story_seen = true
 	Game.story_count = 0
 	if s.has("gift_before"):
@@ -174,7 +197,7 @@ func _place_npc(s: Dictionary) -> void:
 	var c := (TownLayout.DISTRICTS[s.district].rect as Rect2).get_center()
 	spots.sort_custom(func(a, b): return Vector2(a.pos.x, a.pos.z).distance_to(c) < Vector2(b.pos.x, b.pos.z).distance_to(c))
 	var sp: Dictionary = spots[0]
-	_npc_pos = sp.pos
+	_npc_pos = main.errands.pavement_spot(sp)
 	var who := StoryScene.cast(str(s.who))
 	_npc = Citizen.make(absi(hash(str(who[0]))), 1.0, "", str(who[1]))
 	add_child(_npc)
@@ -241,6 +264,8 @@ func _complete(s: Dictionary) -> void:
 	main.errands.story_errand = ""
 	_clear_npc()
 	Game.story_step += 1
+	while not step().is_empty() and Game.story_skip.has(step().id):
+		Game.story_step += 1
 	Game.story_seen = false
 	Game.story_count = 0
 	if s.get("chapter_end", false):
@@ -289,6 +314,8 @@ func _aim(s: Dictionary) -> void:
 		"job":
 			if not needs_vehicle(s):
 				t = _nearest_offer(str(s.job))
+			elif GP.on_foot:
+				t = main.player.global_position          # your car first
 		"errand":
 			var g: Dictionary = main.errands.givers.get(str(s.errand), {})
 			if not g.is_empty():
@@ -301,12 +328,25 @@ func _aim(s: Dictionary) -> void:
 			else:
 				t = _nearest_offer()
 		"viewpoint": t = _nearest_spot("viewpoint", Game.viewpoints)
+		"plush": t = _nearest_plush()
 		"stamps": t = _nearest_spot("sticker", Game.collectibles)
 		"mansion": t = main.mansion.front if main.mansion else null
 		"finale": t = Vector3(0, 0, 22)
 	if t != target:
 		target = t
 		changed.emit()
+
+## The street a Squishy is hiding off, not the toy itself: you still get to find it.
+func _nearest_plush() -> Variant:
+	var best: Variant = null
+	var bd := INF
+	for id in main.plush.remaining():
+		var p: Vector3 = main.plush.spot_of(id)
+		var d := GP.flat_dist(p, GP.actor_pos(main.player))
+		if d < bd:
+			bd = d
+			best = GP.nearest_road(p)
+	return best if bd > 24.0 else null          # this close, use your ears
 
 func _nearest_spot(kind: String, have: Array) -> Variant:
 	var best: Variant = null
@@ -320,12 +360,27 @@ func _nearest_spot(kind: String, have: Array) -> Variant:
 			best = sp.pos
 	return best
 
+## The story's told, but the town still has bits to mend: the next one, if you fancy it.
+func _what_next() -> Array:
+	var n := Game.mansion_next()
+	if not n.is_empty() and Game.level >= int(n.get("level", 1)):
+		return ["Nan's house: %s  (%s coins, in Town)" % [n.name, UIKit.fmt(int(n.cost))], "home", "town"]
+	var best := {}
+	for r in Game.table("restorations"):
+		if not Game.is_restored(r.id) and Game.is_district_unlocked(str(r.district)) and (best.is_empty() or int(r.cost) < int(best.cost)):
+			best = r
+	if not best.is_empty():
+		return ["Restore the %s  (%s coins, in Town)" % [best.name, UIKit.fmt(int(best.cost))], str(best.get("icon", "home")), "town"]
+	return []
+
 func needs_vehicle(s: Dictionary) -> bool:
-	return s.type == "job" and main.jobs and not main.jobs.roles_allow(str(s.job), VehicleDB.roles(main.player.vehicle_id))
+	return not s.is_empty() and s.type == "job" and main.jobs and not main.jobs.roles_allow(str(s.job), VehicleDB.roles(main.player.vehicle_id))
 
 ## The HUD card: [text, icon, action]. action: "switch" (tap swaps vehicle) or "" (tap opens the story page).
 func card() -> Array:
 	var s := step()
+	if enabled() and finished() and not busy:
+		return _what_next()
 	if not enabled() or s.is_empty() or not Game.story_seen or busy:
 		return []
 	var text := str(s.title)
@@ -337,9 +392,9 @@ func card() -> Array:
 				if j.type == s.job:
 					icon = str(j.icon)
 			if needs_vehicle(s):
-				var v := str(s.get("vehicle", ""))
-				if v == "" or not Game.is_vehicle_unlocked(v):
-					v = "ladybug"
+				var v := _vehicle_for(s)
+				if GP.on_foot:
+					return ["%s.  Get in your car and we'll swap it for the %s" % [text, Game.vehicle_row(v).get("name", v)], "car", ""]
 				return ["%s.  Tap to hop in the %s" % [text, Game.vehicle_row(v).get("name", v)], "car", "switch:" + v]
 		"restore":
 			var cost := Game.restoration_cost(str(s.site))
@@ -347,7 +402,12 @@ func card() -> Array:
 				text += "  (%s more coins: do a few jobs)" % UIKit.fmt(cost - Game.coins)
 				icon = "coin"
 			else:
-				text += "  (%s coins, in Town)" % UIKit.fmt(cost)
+				return [text + "  (%s coins, in Town)" % UIKit.fmt(cost), icon, "town"]
 		"plush":
-			text += "  (%d / %d)" % [mini(Game.plushies.size(), int(s.count)), int(s.count)]
+			text += "  (%d / %d).  Get out and listen for a squeak" % [mini(Game.plushies.size(), int(s.count)), int(s.count)]
+		"errand":
+			if parked_by_giver():
+				var g: Dictionary = main.errands.givers.get(str(s.errand), {})
+				if not g.is_empty():
+					return ["Stop, tap Get out, then talk to %s" % str(g.tpl.giver).get_slice(" the ", 0), "user", ""]
 	return [text, icon, ""]
